@@ -17,5 +17,6 @@ data/*.db-shm
 data/*.tsv.gz
 data/*.torrent
 
-# Intermediate 115MB aggregation file (already merged into catalogo_internacional_master.parquet)
+# Intermediate 115MB aggregation file & fast local binary startup caches
 output/parquet/akas_aggregated.parquet
+output/cache/

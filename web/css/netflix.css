@@ -2150,3 +2150,275 @@ body {
   .modal-similar-grid { grid-template-columns: repeat(2, 1fr); }
   .profile-name-label { display: none; }
 }
+
+/* ==============================================================================
+   NETFLIX v7.0 UPGRADES:
+   Home Moods, Fullscreen Interactive Talent Graph, Causal Inference Box,
+   Country×Genre Heatmap Strip, Fuzzy Search Notice, Guided Tour & @media print
+   ============================================================================== */
+
+.btn-tour-nav {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(70, 211, 105, 0.55);
+  color: #7ef29d;
+  padding: 6px 11px;
+  border-radius: 18px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.btn-tour-nav:hover {
+  background: #46d369;
+  color: #000;
+}
+
+.home-mood-bar {
+  position: relative;
+  z-index: 25;
+  padding: 14px 4% 22px 4%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.mood-pills-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mood-bar-label {
+  font-size: 12px;
+  color: #999;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.mood-pill {
+  background: rgba(28, 28, 28, 0.9);
+  border: 1px solid #383838;
+  color: #ddd;
+  padding: 6px 13px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mood-pill:hover, .mood-pill.active {
+  background: var(--netflix-red);
+  border-color: var(--netflix-red);
+  color: #fff;
+}
+
+.btn-open-graph-hero {
+  background: rgba(255, 193, 7, 0.12);
+  border: 1px solid rgba(255, 193, 7, 0.45);
+  color: #ffd54f;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-open-graph-hero:hover {
+  background: #ffc107;
+  color: #000;
+}
+
+.fuzzy-notice-banner {
+  background: rgba(255, 193, 7, 0.12);
+  border: 1px solid rgba(255, 193, 7, 0.45);
+  color: #ffe082;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+
+.causal-inference-box {
+  background: linear-gradient(90deg, rgba(70, 211, 105, 0.12), rgba(20, 20, 20, 0.9));
+  border: 1px solid rgba(70, 211, 105, 0.4);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: #ddd;
+  line-height: 1.5;
+}
+
+.flagship-genres-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.flagship-pill {
+  background: #141414;
+  border: 1px solid #2e2e2e;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: #ccc;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.flagship-pill:hover {
+  border-color: var(--netflix-red);
+}
+
+.fullscreen-graph-canvas {
+  width: 100%;
+  height: 460px;
+  background: radial-gradient(circle at center, #1d1d1d 0%, #0e0e0e 100%);
+  border: 1px solid #303030;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.graph-node-clickable {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.graph-node-clickable:hover circle {
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 8px rgba(255,255,255,0.7));
+}
+
+/* Barra Flotante de Tour Guiado (Modo Presentación) */
+.guided-tour-bar {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 760px);
+  background: rgba(16, 16, 16, 0.97);
+  border: 1.5px solid var(--netflix-red);
+  border-radius: 10px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  z-index: 2500;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(12px);
+}
+
+.tour-step-badge {
+  background: var(--netflix-red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.tour-text-box {
+  flex: 1;
+}
+
+.tour-text-box strong {
+  display: block;
+  font-size: 14px;
+  color: #fff;
+  margin-bottom: 2px;
+}
+
+.tour-text-box div {
+  font-size: 12px;
+  color: #bbb;
+  line-height: 1.4;
+}
+
+.tour-controls {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.btn-tour-ctrl {
+  background: #262626;
+  border: 1px solid #444;
+  color: #eee;
+  padding: 6px 11px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-tour-ctrl.primary {
+  background: var(--netflix-red);
+  border-color: var(--netflix-red);
+  color: #fff;
+}
+
+.btn-tour-ctrl.close {
+  background: transparent;
+  border-color: transparent;
+  color: #999;
+}
+
+/* Diseño Profesional de Impresión Ejecutiva (PDF limpio con @media print) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .navbar,
+  .section-home,
+  .section-mylist,
+  .debug-panel,
+  .subtle-toast,
+  .guided-tour-bar,
+  .modal-backdrop,
+  .business-actions-bar,
+  #country-table-filter,
+  #insp-btn-open-carousel {
+    display: none !important;
+  }
+  .section-business {
+    display: block !important;
+    padding: 0 !important;
+  }
+  .exec-kpi-card,
+  .decision-card-hero,
+  .map-card-container,
+  .waterfall-container,
+  .ranking-table-container {
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: 1px solid #cccccc !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 16px !important;
+  }
+  .exec-kpi-value,
+  .decision-country,
+  .business-title,
+  .ranking-table th,
+  .ranking-table td,
+  h1, h2, h3, strong {
+    color: #111111 !important;
+  }
+  .maps-analytics-grid {
+    grid-template-columns: 1fr !important;
+  }
+}

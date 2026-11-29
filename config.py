@@ -26,10 +26,12 @@ DATA_DIR = BASE_DIR / "data"
 OUTPUT_DIR = BASE_DIR / "output"
 PARQUET_DIR = OUTPUT_DIR / "parquet"
 REPORTS_DIR = OUTPUT_DIR / "reports"
+CACHE_DIR = OUTPUT_DIR / "cache"
 WEB_DIR = BASE_DIR / "web"
 
 PARQUET_DIR.mkdir(parents=True, exist_ok=True)
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
 WEB_DIR.mkdir(parents=True, exist_ok=True)
 
 # Datasets crudos ubicados en data/

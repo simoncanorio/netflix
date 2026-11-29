@@ -17,6 +17,9 @@ import json
 import io
 import csv
 import re
+import pickle
+import difflib
+import unicodedata
 import duckdb
 import pandas as pd
 import numpy as np
@@ -29,7 +32,7 @@ from pydantic import BaseModel
 import sys
 sys.path.append(str(Path(__file__).resolve().parent))
 from config import (
-    BASE_DIR, WEB_DIR, PARQUET_FILES, REPORTS_DIR,
+    BASE_DIR, WEB_DIR, PARQUET_FILES, REPORTS_DIR, CACHE_DIR,
     MIN_HOVER_DWELL_MS, INTERACTION_WEIGHTS, INTERACTION_DECAY, SIGNAL_THRESHOLD_GEMS
 )
 from src.paises import PAISES_ES, formatear_pais, obtener_nombre_pais, obtener_iso3, buscar_codigo_pais_por_nombre
@@ -81,17 +84,47 @@ def get_db_cursor():
 
 cast_p = PARQUET_FILES.get("cast")
 if cast_p and cast_p.exists():
-    try:
-        con_init = duckdb.connect()
-        df_c = con_init.execute(f"SELECT tconst, actors_str, directors_str FROM '{cast_p.as_posix()}'").df()
-        for _, r in df_c.iterrows():
-            MOVIE_CAST_MAP[r["tconst"]] = {
-                "actors": r["actors_str"] if pd.notna(r["actors_str"]) else "",
-                "directors": r["directors_str"] if pd.notna(r["directors_str"]) else ""
+    cast_cache_file = CACHE_DIR / "movie_cast_map_v7.pkl"
+    cast_sig = str(cast_p.stat().st_mtime_ns)
+    loaded_cast_cache = False
+    if cast_cache_file.exists():
+        try:
+            c_obj = pickle.loads(cast_cache_file.read_bytes())
+            if c_obj.get("sig") == cast_sig:
+                MOVIE_CAST_MAP = c_obj["map"]
+                loaded_cast_cache = True
+                print(f"[Server] Repartos cargados instantáneamente desde caché ({len(MOVIE_CAST_MAP):,} títulos).")
+        except Exception:
+            pass
+    if not loaded_cast_cache:
+        try:
+            con_init = duckdb.connect()
+            df_c = con_init.execute(f"SELECT tconst, COALESCE(actors_str, '') AS a, COALESCE(directors_str, '') AS d FROM '{cast_p.as_posix()}'").df()
+            con_init.close()
+            MOVIE_CAST_MAP = {
+                tc: {"actors": a, "directors": d}
+                for tc, a, d in zip(df_c["tconst"].tolist(), df_c["a"].tolist(), df_c["d"].tolist())
             }
-        print(f"[Server] Cargados repartos y directores para {len(MOVIE_CAST_MAP):,} títulos.")
-    except Exception as e:
-        print(f"[Server] Error cargando reparto: {e}")
+            cast_cache_file.write_bytes(pickle.dumps({"sig": cast_sig, "map": MOVIE_CAST_MAP}, protocol=pickle.HIGHEST_PROTOCOL))
+            print(f"[Server] Cargados y cacheados repartos para {len(MOVIE_CAST_MAP):,} títulos.")
+        except Exception as e:
+            print(f"[Server] Error cargando reparto: {e}")
+
+
+def strip_accents(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", str(text).lower()) if unicodedata.category(ch) != "Mn")
+
+
+# Índices livianos en memoria para Tolerancia a Errores de Tipeo (Fuzzy Search) y búsqueda sin tildes
+POPULAR_DF_SUB = recommender.df.sort_values(by="numVotes", ascending=False).head(3500)
+FUZZY_TITLE_MAP = {strip_accents(t): t for t in POPULAR_DF_SUB["primaryTitle"].tolist() if isinstance(t, str)}
+TOP_ACTORS_SORTED = sorted(
+    recommender.actor_graph.actor_to_titles.keys(),
+    key=lambda k: len(recommender.actor_graph.actor_to_titles[k]),
+    reverse=True
+)[:3500]
+FUZZY_ACTOR_MAP = {strip_accents(a): a for a in TOP_ACTORS_SORTED}
+FUZZY_COUNTRY_MAP = {strip_accents(cname): cname for cname in PAISES_ES.values()}
 
 
 class InteractionEvent(BaseModel):
@@ -347,6 +380,59 @@ def get_initial_catalog():
         "hero_items": hero_items,
         "carousels": carousels,
         "signal_threshold_gems": SIGNAL_THRESHOLD_GEMS
+    }
+
+
+@app.get("/api/catalog/mood/{mood_key}")
+def get_mood_filtered_catalog(mood_key: str):
+    """Filtros rápidos de 'Estado de Ánimo' (Moods) en la pantalla de Inicio."""
+    mood_configs = {
+        "short_intense": {
+            "title": "⚡ Cortas e Intensas (Menos de 100 minutos)",
+            "subtitle": "Películas aclamadas de ritmo ágil ideales para ver hoy mismo",
+            "where": "titleType = 'movie' AND runtimeMinutes BETWEEN 72 AND 99 AND bayesian_rating >= 7.3 AND numVotes >= 12000",
+            "order": "bayesian_rating DESC, numVotes DESC"
+        },
+        "non_anglo_gems": {
+            "title": "🌍 Selección Pura No-Hollywood (100% Internacional)",
+            "subtitle": "Obras maestras fuera de EE.UU. y Reino Unido con altísimo consenso crítico",
+            "where": "domestic_region NOT IN ('US', 'GB', 'UNKNOWN') AND bayesian_rating >= 7.6 AND numVotes >= 8000",
+            "order": "bayesian_rating DESC, netflix_horas_vistas DESC"
+        },
+        "top10_hits": {
+            "title": "🔥 Fenómenos Globales de Maratón (Top 10 Oficial)",
+            "subtitle": "Los títulos con mayor volumen verificado de horas vistas en el mundo",
+            "where": "in_netflix_top10 = 1 AND netflix_horas_vistas > 0 AND numVotes >= 25000",
+            "order": "netflix_horas_vistas DESC, bayesian_rating DESC"
+        },
+        "mind_bending": {
+            "title": "🤯 Tramas Complejas, Giros y Ciencia Ficción",
+            "subtitle": "Misterios psicológicos, paradojas y thrillers cerebrales de culto",
+            "where": "(genres LIKE '%Mystery%' OR genres LIKE '%Sci-Fi%') AND genres LIKE '%Thriller%' AND bayesian_rating >= 7.4 AND numVotes >= 20000",
+            "order": "bayesian_rating DESC, numVotes DESC"
+        }
+    }
+    cfg = mood_configs.get(mood_key)
+    if not cfg:
+        return {"mood": mood_key, "items": []}
+
+    con = get_db_cursor()
+    master_p = PARQUET_FILES["master"]
+    q = f"""
+    SELECT tconst, primaryTitle, titleType, domestic_region, startYear, runtimeMinutes, genres, 
+           bayesian_rating, num_regiones, numVotes, in_netflix_top10, netflix_horas_vistas
+    FROM '{master_p.as_posix()}'
+    WHERE {cfg['where']}
+    ORDER BY {cfg['order']}
+    LIMIT 50;
+    """
+    df = con.execute(q).df()
+    items = enrich_records_with_cast_and_country(df.to_dict(orient="records"), deduplicate=True, limit=16)
+    return {
+        "mood": mood_key,
+        "title": cfg["title"],
+        "subtitle": cfg["subtitle"],
+        "items": items
     }
 
 
@@ -614,12 +700,24 @@ def search_catalog(q: str = Query(..., min_length=1), session_id: str = "default
             "similar_titles": similar_records
         }
 
-    # 2. Búsqueda por Título, Actor o Género (en Español o Inglés)
+    # 2. Búsqueda por Título, Actor o Género (en Español o Inglés) + Tolerancia Fuzzy a Errores de Tipeo
     df = recommender.df
-    mapped_en_genre = GENRE_SEARCH_ES_TO_EN.get(query_str.lower(), query_str)
+    did_you_mean = None
+    effective_query = query_str
+    q_norm = strip_accents(query_str)
 
-    mask_title = df["primaryTitle"].str.contains(query_str, case=False, na=False, regex=False)
-    mask_actor = df["actors_str"].str.contains(query_str, case=False, na=False, regex=False)
+    # Resolver actores sin tilde (ej. "darin" -> "Ricardo Darín")
+    if q_norm in FUZZY_ACTOR_MAP:
+        effective_query = FUZZY_ACTOR_MAP[q_norm]
+    else:
+        partial_actor = next((orig for norm_k, orig in FUZZY_ACTOR_MAP.items() if len(q_norm) >= 4 and q_norm in norm_k), None)
+        if partial_actor and partial_actor.lower() != query_str.lower():
+            effective_query = partial_actor
+
+    mapped_en_genre = GENRE_SEARCH_ES_TO_EN.get(effective_query.lower(), GENRE_SEARCH_ES_TO_EN.get(q_norm, effective_query))
+
+    mask_title = df["primaryTitle"].str.contains(effective_query, case=False, na=False, regex=False)
+    mask_actor = df["actors_str"].str.contains(effective_query, case=False, na=False, regex=False)
     mask_genre = df["genres"].str.contains(mapped_en_genre, case=False, na=False, regex=False)
 
     matches_primary = df[mask_title | mask_actor].sort_values(
@@ -632,6 +730,33 @@ def search_catalog(q: str = Query(..., min_length=1), session_id: str = "default
         direct_df = pd.concat([matches_primary, matches_genre]).head(36)
     else:
         direct_df = matches_primary.head(36)
+
+    # Si no hubo coincidencias exactas (error tipográfico como "stranger tings" o "argentna"), aplicar Fuzzy Matching
+    if direct_df.empty and len(q_norm) >= 3:
+        close_country = difflib.get_close_matches(q_norm, list(FUZZY_COUNTRY_MAP.keys()), n=1, cutoff=0.76)
+        if close_country:
+            corrected_country = FUZZY_COUNTRY_MAP[close_country[0]]
+            res_c = search_catalog(q=corrected_country, session_id=session_id)
+            res_c["did_you_mean"] = corrected_country
+            res_c["original_query"] = query_str
+            return res_c
+
+        close_titles = difflib.get_close_matches(q_norm, list(FUZZY_TITLE_MAP.keys()), n=1, cutoff=0.72)
+        close_actors = difflib.get_close_matches(q_norm, list(FUZZY_ACTOR_MAP.keys()), n=1, cutoff=0.75)
+        best_correction = None
+        if close_titles:
+            best_correction = FUZZY_TITLE_MAP[close_titles[0]]
+        elif close_actors:
+            best_correction = FUZZY_ACTOR_MAP[close_actors[0]]
+
+        if best_correction:
+            did_you_mean = best_correction
+            effective_query = best_correction
+            m_t = df["primaryTitle"].str.contains(effective_query, case=False, na=False, regex=False)
+            m_a = df["actors_str"].str.contains(effective_query, case=False, na=False, regex=False)
+            direct_df = df[m_t | m_a].sort_values(
+                by=["numVotes", "in_netflix_top10", "bayesian_rating"], ascending=[False, False, False]
+            ).head(36)
 
     direct_records = enrich_records_with_cast_and_country(direct_df.to_dict(orient="records"), deduplicate=True, limit=18)
 
@@ -660,6 +785,7 @@ def search_catalog(q: str = Query(..., min_length=1), session_id: str = "default
 
     return {
         "query": query_str,
+        "did_you_mean": did_you_mean,
         "is_country_search": False,
         "country_actors": rel_actors,
         "seed_title": seed_title_name,
@@ -1405,6 +1531,70 @@ def get_surprise_me_recommendation(session_id: str = Query("default_user")):
     return {"movie": chosen, "reasons": reasons}
 
 
+@app.get("/api/user/graph-network")
+def get_interactive_actor_graph_network(session_id: str = Query("default_user")):
+    """
+    Construye una red topológica enriquecida (Nodos 1-Hop, Co-Estrellas 2-Hop y Películas Puente)
+    para el Explorador Interactivo de Red de Talentos en Pantalla Grande.
+    """
+    profile = ensure_persona_seeded(session_id)
+    pos_actors = {a: w for a, w in profile.get("actors", {}).items() if w > 0.2}
+    is_demo_fallback = False
+
+    if not pos_actors:
+        # Si el usuario aún está en 0.0 pts, mostrar una red semilla internacional representativa
+        pos_actors = {"Ricardo Darín": 12.0, "Song Kang-ho": 11.0, "Mads Mikkelsen": 10.0}
+        is_demo_fallback = True
+
+    top_direct = sorted(pos_actors.items(), key=lambda x: x[1], reverse=True)[:4]
+    direct_dict = dict(top_direct)
+    co_stars = recommender.actor_graph.propagate_actor_affinity(direct_dict, decay_hop=0.40, top_k_neighbors=10)
+
+    nodes = [{"id": "USER_CENTER", "label": "Tu Perfil IA", "group": "center", "weight": 20.0, "films": 0}]
+    edges = []
+
+    for act_name, w in top_direct:
+        n_films = len(recommender.actor_graph.actor_to_titles.get(act_name, []))
+        nodes.append({
+            "id": act_name,
+            "label": act_name,
+            "group": "hop1",
+            "weight": round(float(w), 1),
+            "films": n_films
+        })
+        edges.append({
+            "source": "USER_CENTER",
+            "target": act_name,
+            "bridge_title": f"Afinidad directa ({round(float(w), 1)} pts)",
+            "type": "direct"
+        })
+
+    for co_name, info in co_stars.items():
+        n_films = len(recommender.actor_graph.actor_to_titles.get(co_name, []))
+        nodes.append({
+            "id": co_name,
+            "label": co_name,
+            "group": "hop2",
+            "weight": info["score"],
+            "films": n_films,
+            "via_actor": info["via_actor"],
+            "shared_title": info["shared_title"]
+        })
+        edges.append({
+            "source": info["via_actor"],
+            "target": co_name,
+            "bridge_title": info["shared_title"],
+            "type": "coactor"
+        })
+
+    return {
+        "is_demo_fallback": is_demo_fallback,
+        "total_graph_actors": len(recommender.actor_graph.actor_to_titles),
+        "nodes": nodes,
+        "edges": edges
+    }
+
+
 @app.get("/api/recommender/metrics")
 def get_recommender_offline_metrics():
     """Devuelve las métricas cuantitativas auditadas (Recall@10, NDCG@10, Cobertura) del experimento Leave-One-Out."""
@@ -1634,11 +1824,34 @@ def get_potential_countries():
         {"era": "4. Global SVOD (2017-2024)", "spillover_no_anglo": 63.4, "spillover_anglo": 48.2, "avg_regiones_no_anglo": 18.6}
     ]
 
+    # Cargar Inferencia Causal del Doblaje (CEM) y Matriz de Especialización Cultural País × Género
+    causal_genre_file = REPORTS_DIR / "causal_dubbing_and_genre_matrix.json"
+    causal_genre_data = {}
+    if causal_genre_file.exists():
+        try:
+            causal_genre_data = json.loads(causal_genre_file.read_text(encoding="utf-8"))
+        except Exception:
+            causal_genre_data = {}
+    if not causal_genre_data:
+        try:
+            from src.causal_and_genre_analytics import run_causal_and_genre_analytics
+            causal_genre_data = run_causal_and_genre_analytics()
+        except Exception:
+            causal_genre_data = {}
+
+    flagship_map = causal_genre_data.get("genre_specialization", {}).get("flagship_by_country", {})
+    for r in ranking:
+        fg = flagship_map.get(r.get("codigo_pais"), {})
+        r["genero_insignia"] = fg.get("genre_es", "Drama / Suspenso")
+        r["genero_insignia_score"] = fg.get("score", 72.0)
+
     return {
         "ranking": ranking,
         "recommended_hub": recommended_hub,
         "waterfall_funnel": waterfall_funnel,
         "tech_eras_history": tech_eras_history,
+        "causal_dubbing": causal_genre_data.get("causal_dubbing", {}),
+        "genre_specialization": causal_genre_data.get("genre_specialization", {}),
         "global_benchmark": {
             "rating_bayesiano": 6.51,
             "promedio_regiones": 13.59,

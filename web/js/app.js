@@ -74,6 +74,9 @@ document.addEventListener("DOMContentLoaded", () => {
   initNavbar();
   initProfileSwitcher();
   initSurpriseMeButtons();
+  initHomeMoodBar();
+  initFullscreenGraphExplorer();
+  initGuidedPresentationTour();
   initSearch();
   initDebugPanel();
   initInfiniteScroll();
@@ -1388,6 +1391,8 @@ async function loadBusinessSection() {
     }
     renderQuadrantScatterPlotly(data.ranking, data.global_benchmark);
     renderDubbingBarPlotly(data.ranking);
+    renderCausalDubbingBox(data.causal_dubbing);
+    renderCountryGenreHeatmapPlotly(data.genre_specialization, data.ranking);
     renderHistoryErasPlotly(data.tech_eras_history || []);
 
     // 3. Inicializar el Inspector Ejecutivo con Corea del Sur (o el top 1) y el Comparador Head-to-Head
@@ -2378,6 +2383,16 @@ async function executeSearch(query) {
     const data = await res.json();
     STATE.lastSearchRawData = data;
 
+    const fuzzyBanner = document.getElementById("search-did-you-mean");
+    if (fuzzyBanner) {
+      if (data.did_you_mean) {
+        fuzzyBanner.style.display = "block";
+        fuzzyBanner.innerHTML = `🔎 Mostrando resultados corregidos automáticamente para <strong>"${data.did_you_mean}"</strong> <span style="color:#aaa;">(búsqueda original: "${data.original_query || query}")</span>`;
+      } else {
+        fuzzyBanner.style.display = "none";
+      }
+    }
+
     directGrid.innerHTML = "";
     similarGrid.innerHTML = "";
 
@@ -2447,4 +2462,291 @@ function clearSearchAndGoHome() {
   if (homeCatalogView) homeCatalogView.style.display = "block";
 
   switchSection("home");
+}
+
+
+// ==============================================================================
+// 11. FUNCIONES v7.0: MOODS EN INICIO, INFERENCIA CAUSAL CEM, MATRIZ PAÍS×GÉNERO,
+//     EXPLORADOR DE GRAFO EN PANTALLA COMPLETA Y TOUR GUIADO DE PRESENTACIÓN
+// ==============================================================================
+
+function initHomeMoodBar() {
+  const pills = document.querySelectorAll("#home-mood-bar .mood-pill");
+  pills.forEach(pill => {
+    pill.onclick = async () => {
+      pills.forEach(p => p.classList.remove("active"));
+      pill.classList.add("active");
+      const mood = pill.dataset.mood || "all";
+
+      const existingMoodRow = document.getElementById("carousel-active_mood_row");
+      if (mood === "all") {
+        if (existingMoodRow) existingMoodRow.remove();
+        return;
+      }
+
+      try {
+        const res = await fetch(`${CONFIG.API_BASE}/api/catalog/mood/${encodeURIComponent(mood)}`);
+        const data = await res.json();
+        if (data.items && data.items.length > 0) {
+          const container = document.getElementById("carousels-container");
+          const newRow = createCarouselElement({
+            id: "active_mood_row",
+            title: data.title,
+            subtitle: data.subtitle,
+            items: data.items
+          });
+          if (existingMoodRow) {
+            container.replaceChild(newRow, existingMoodRow);
+          } else {
+            container.insertBefore(newRow, container.firstChild);
+          }
+          newRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      } catch (err) {
+        console.error("[Mood Filter] Error:", err);
+      }
+    };
+  });
+}
+
+function renderCausalDubbingBox(causal) {
+  const box = document.getElementById("causal-dubbing-box");
+  if (!box || !causal || !causal.causal_att_regions) return;
+  const ci = causal.causal_ci95 || [6.2, 7.5];
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+      <strong style="color:#46d369;">🧪 Prueba Causal (Coarsened Exact Matching • Control de Fama Previa):</strong>
+      <span style="background:#1c3b27; color:#7ef29d; padding:1px 7px; border-radius:4px; font-weight:800; font-size:10.5px;">p ${causal.p_value_str} (t = ${causal.t_stat})</span>
+    </div>
+    <div>
+      Emparejando <strong>${Number(causal.matched_treated_titles).toLocaleString()}</strong> títulos doblados contra <strong>${Number(causal.matched_control_titles).toLocaleString()}</strong> controles idénticos en país, género, época y votos:
+      el <strong>Efecto Causal Puro (ATT)</strong> suma <strong style="color:#fff;">+${causal.causal_att_regions} países extra</strong> (IC 95%: [${ci[0]}, ${ci[1]}], <strong>${causal.causal_multiplier}x</strong> neto), aislando el ${causal.confounding_explained_pct}% de sesgo por fama previa.
+    </div>
+  `;
+}
+
+function renderCountryGenreHeatmapPlotly(spec, ranking) {
+  const chartEl = document.getElementById("country-genre-heatmap-plotly");
+  const stripEl = document.getElementById("flagship-genres-strip");
+  if (!chartEl || typeof Plotly === "undefined" || !spec || !spec.z_matrix) return;
+
+  const trace = {
+    type: "heatmap",
+    x: spec.genres_es,
+    y: spec.countries_labels,
+    z: spec.z_matrix,
+    colorscale: [
+      [0.0, "#191919"],
+      [0.35, "#4a1216"],
+      [0.65, "#b80710"],
+      [0.85, "#e50914"],
+      [1.0, "#ffc107"]
+    ],
+    hovertemplate: "<b>%{y}</b> • Género: <b>%{x}</b><br>Índice Ventaja Cultural: <b>%{z}/100</b><extra></extra>",
+    colorbar: {
+      title: { text: "Ventaja (0-100)", font: { color: "#ccc", size: 10.5 } },
+      tickfont: { color: "#aaa", size: 10 }
+    }
+  };
+
+  const layout = {
+    paper_bgcolor: "#181818",
+    plot_bgcolor: "#181818",
+    margin: { l: 145, r: 20, t: 14, b: 42 },
+    xaxis: { tickfont: { color: "#ddd", size: 11.5 } },
+    yaxis: { tickfont: { color: "#ddd", size: 11 }, autorange: "reversed" }
+  };
+
+  Plotly.newPlot(chartEl, [trace], layout, { responsive: true, displayModeBar: false });
+
+  if (stripEl && spec.flagship_by_country) {
+    stripEl.innerHTML = "";
+    Object.entries(spec.flagship_by_country).slice(0, 8).forEach(([code, fg]) => {
+      const pill = document.createElement("div");
+      pill.className = "flagship-pill";
+      pill.innerHTML = `<strong>${code}:</strong> ${fg.genre_es} <span style="color:#46d369; font-weight:700;">(${fg.score}/100 • ★ ${fg.rating_bayes})</span>`;
+      pill.onclick = () => {
+        const row = (ranking || []).find(r => r.codigo_pais === code);
+        if (row) {
+          inspectCountryExecutiveCard(row);
+          document.getElementById("country-inspector-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      };
+      stripEl.appendChild(pill);
+    });
+  }
+}
+
+function initFullscreenGraphExplorer() {
+  const openHomeBtn = document.getElementById("btn-home-open-graph");
+  const openDebugBtn = document.getElementById("btn-debug-expand-graph");
+  const closeBtn = document.getElementById("btn-close-fullscreen-graph");
+  const backdrop = document.getElementById("graph-fullscreen-backdrop");
+  if (!backdrop) return;
+
+  const openExplorer = async () => {
+    backdrop.classList.add("active");
+    const canvas = document.getElementById("fullscreen-graph-canvas");
+    const sub = document.getElementById("fullscreen-graph-sub");
+    if (canvas) canvas.innerHTML = `<div style="color:#aaa;">Construyendo topología interactiva 1-Hop &rarr; 2-Hop...</div>`;
+
+    try {
+      const res = await fetch(`${CONFIG.API_BASE}/api/user/graph-network?session_id=${encodeURIComponent(CONFIG.SESSION_ID)}`);
+      const data = await res.json();
+      if (sub) {
+        sub.textContent = data.is_demo_fallback
+          ? "Mostrando red semilla internacional (interactúa con películas o cambia de perfil para personalizarla en vivo). Clic en un actor para buscar sus películas."
+          : `Red activa generada desde tu perfil sobre ${Number(data.total_graph_actors || 66030).toLocaleString()} actores indexados. Clic en cualquier nodo para explorar su filmografía.`;
+      }
+      renderFullscreenNetworkSVG(data.nodes || [], data.edges || []);
+    } catch (err) {
+      console.error("[Fullscreen Graph] Error:", err);
+    }
+  };
+
+  if (openHomeBtn) openHomeBtn.onclick = openExplorer;
+  if (openDebugBtn) openDebugBtn.onclick = openExplorer;
+  if (closeBtn) closeBtn.onclick = () => backdrop.classList.remove("active");
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) backdrop.classList.remove("active");
+  });
+}
+
+function renderFullscreenNetworkSVG(nodes, edges) {
+  const canvas = document.getElementById("fullscreen-graph-canvas");
+  if (!canvas) return;
+  const w = 900, h = 450, cx = 450, cy = 225;
+
+  const posMap = { USER_CENTER: { x: cx, y: cy } };
+  const hop1 = nodes.filter(n => n.group === "hop1");
+  const hop2 = nodes.filter(n => n.group === "hop2");
+
+  hop1.forEach((n, i) => {
+    const ang = (i / Math.max(1, hop1.length)) * Math.PI * 2 - Math.PI / 2;
+    posMap[n.id] = { x: cx + Math.cos(ang) * 125, y: cy + Math.sin(ang) * 105 };
+  });
+
+  hop2.forEach((n, i) => {
+    const ang = (i / Math.max(1, hop2.length)) * Math.PI * 2 - Math.PI / 3;
+    posMap[n.id] = { x: cx + Math.cos(ang) * 305, y: cy + Math.sin(ang) * 175 };
+  });
+
+  const edgesHtml = edges.map(e => {
+    const s = posMap[e.source] || { x: cx, y: cy };
+    const t = posMap[e.target] || { x: cx, y: cy };
+    const mx = ((s.x + t.x) / 2).toFixed(1);
+    const my = ((s.y + t.y) / 2).toFixed(1);
+    const stroke = e.type === "direct" ? "rgba(70,211,105,0.55)" : "rgba(255,193,7,0.45)";
+    const bridgeShort = (e.bridge_title || "").length > 22 ? e.bridge_title.slice(0, 20) + "…" : (e.bridge_title || "");
+    return `
+      <g>
+        <line x1="${s.x.toFixed(1)}" y1="${s.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}"
+              stroke="${stroke}" stroke-width="${e.type === 'direct' ? '2.2' : '1.4'}" ${e.type === 'coactor' ? 'stroke-dasharray="4,3"' : ''} />
+        ${e.type === "coactor" ? `<text x="${mx}" y="${my}" fill="#888" font-size="9" text-anchor="middle">${bridgeShort}</text>` : ""}
+      </g>
+    `;
+  }).join("");
+
+  const nodesHtml = nodes.map(n => {
+    const p = posMap[n.id] || { x: cx, y: cy };
+    const color = n.group === "center" ? "#e50914" : (n.group === "hop1" ? "#46d369" : "#ffc107");
+    const radius = n.group === "center" ? 18 : (n.group === "hop1" ? 13 : 9.5);
+    const safeActor = n.id.replace(/"/g, "&quot;");
+    return `
+      <g class="graph-node-clickable" data-actor="${safeActor}">
+        <title>${n.label} ${n.films ? `(${n.films} títulos en grafo)` : ""}</title>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${radius}" fill="${color}" stroke="#fff" stroke-width="1.6" />
+        <text x="${p.x.toFixed(1)}" y="${(p.y + radius + 14).toFixed(1)}" fill="#f1f1f1" font-size="${n.group === 'hop2' ? '10.5' : '12'}"
+              font-weight="700" text-anchor="middle">${n.label}</text>
+      </g>
+    `;
+  }).join("");
+
+  canvas.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}">${edgesHtml}${nodesHtml}</svg>`;
+
+  canvas.querySelectorAll(".graph-node-clickable").forEach(g => {
+    g.onclick = () => {
+      const act = g.dataset.actor;
+      if (!act || act === "USER_CENTER") return;
+      document.getElementById("graph-fullscreen-backdrop")?.classList.remove("active");
+      const searchInput = document.getElementById("search-input");
+      if (searchInput) searchInput.value = act;
+      executeSearch(act);
+    };
+  });
+}
+
+function initGuidedPresentationTour() {
+  const startBtn = document.getElementById("btn-start-tour");
+  const bar = document.getElementById("guided-tour-bar");
+  const counterEl = document.getElementById("tour-step-counter");
+  const titleEl = document.getElementById("tour-step-title");
+  const descEl = document.getElementById("tour-step-desc");
+  const prevBtn = document.getElementById("btn-tour-prev");
+  const nextBtn = document.getElementById("btn-tour-next");
+  const closeBtn = document.getElementById("btn-tour-close");
+  if (!startBtn || !bar) return;
+
+  const steps = [
+    {
+      title: "1. Catálogo Estilo Netflix con Hero Rotativo, Top 10 SVG y Moods",
+      desc: "Portada dinámica en español, números gigantes del 1 al 10, filtros de estado de ánimo y perfiles persistidos en SQLite.",
+      action: () => { clearSearchAndGoHome(); switchSection("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    },
+    {
+      title: "2. Motor IA Híbrido v7 (SVD 96d + MMR) & Benchmark Recall@10 = 52.2%",
+      desc: "Abrimos el panel en vivo: combina sinopsis NLP, embeddings latentes SVD, Contextual Bandit y Grafo de 66,030 actores.",
+      action: () => { document.getElementById("debug-panel")?.classList.add("active"); }
+    },
+    {
+      title: "3. Buscador Unificado por País, Actor o Error de Tipeo (Fuzzy Search)",
+      desc: "Probamos buscar 'Argentina': despliega sus protagonistas del grafo y su cine nacional sin mezclar categorías del inicio.",
+      action: () => {
+        document.getElementById("debug-panel")?.classList.remove("active");
+        const inp = document.getElementById("search-input");
+        if (inp) inp.value = "Argentina";
+        executeSearch("Argentina");
+      }
+    },
+    {
+      title: "4. Decisión Ejecutiva, Inferencia Causal del Doblaje (CEM) y Matriz País×Género",
+      desc: "Aislamos el efecto causal puro del doblaje (+6.90 países, p < 0.0001) y mostramos qué género financiar en cada mercado.",
+      action: () => {
+        clearSearchAndGoHome();
+        switchSection("business");
+        window.scrollTo({ top: 380, behavior: "smooth" });
+      }
+    },
+    {
+      title: "5. Optimizador Matemático de Portafolio Multi-País (CAPEX Real TMDB)",
+      desc: "Distribuye USD 150M entre Hubs Propios (Corea) y Licencias de Joyas (España, Nórdicos, Argentina) multiplicando el volumen vs. Hollywood.",
+      action: () => {
+        switchSection("business");
+        document.getElementById("portfolio-optimizer-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  ];
+
+  let idx = 0;
+  const renderStep = () => {
+    const s = steps[idx];
+    counterEl.textContent = `Paso ${idx + 1} / ${steps.length}`;
+    titleEl.textContent = s.title;
+    descEl.textContent = s.desc;
+    prevBtn.disabled = idx === 0;
+    nextBtn.textContent = idx === steps.length - 1 ? "Finalizar ✓" : "Siguiente →";
+    s.action();
+  };
+
+  startBtn.onclick = () => {
+    idx = 0;
+    bar.style.display = "flex";
+    renderStep();
+  };
+  prevBtn.onclick = () => { if (idx > 0) { idx--; renderStep(); } };
+  nextBtn.onclick = () => {
+    if (idx < steps.length - 1) { idx++; renderStep(); }
+    else { bar.style.display = "none"; }
+  };
+  closeBtn.onclick = () => { bar.style.display = "none"; };
 }

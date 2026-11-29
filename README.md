@@ -1,40 +1,43 @@
-# 🎬 Netflix Global Streaming, Graph AI & Executive Decision Analytics (v6.0)
+# 🎬 Netflix Global Streaming, Graph AI & Executive Decision Analytics (v7.0)
 
-**Proyecto Estratégico de Ciencia de Datos, Econometría y Sistemas de Recomendación — Taller 2 (Universidad Austral)**
+![Tests Passing](https://github.com/simoncanorio/netflix/actions/workflows/ci.yml/badge.svg)
 
-Plataforma interactiva estilo Netflix y pipeline analítico de Big Data diseñado para responder con evidencia cuantitativa dos desafíos reales:
-1. **Estrategia de Inversión Internacional (CAPEX & Portafolio):** *¿Dónde debe Netflix abrir su próximo centro de producción propio (Escenario A) y cómo distribuir de forma óptima un presupuesto global junto con licencias de "Joyas Escondidas" (Escenario B), auditando presupuestos reales en USD y corrigiendo el sesgo geográfico de votantes?*
-2. **IA & Producto en Tiempo Real:** *¿Cómo recomendar contenido internacional combinando NLP bilingüe de sinopsis, preferencias de país/género, feedback explícito (`👍/👎`) y un Grafo de Colaboración de 66.030 Actores (`Recall@10 = 52,22%`)?*
+**Proyecto Estratégico de Ciencia de Datos, Econometría Causal y Sistemas de Recomendación — Taller 2 (Universidad Austral)**
+
+Plataforma interactiva estilo Netflix y pipeline reproducible de 7 etapas diseñado para responder con rigor estadístico e IA en vivo dos desafíos centrales:
+1. **Estrategia de Inversión Internacional (CAPEX, Causalidad & Portafolio):** *¿Dónde abrir estudios propios (Escenario A), dónde licenciar "Joyas Escondidas" (Escenario B), qué género exacto producir en cada país y cuál es el efecto causal puro del doblaje aislando la fama previa?*
+2. **IA & Producto Sub-Segundo:** *¿Cómo recomendar cine y series internacionales en <5 ms combinando NLP bilingüe, Embeddings Semánticos Latentes (`SVD 96d`), diversificación `MMR`, feedback `👍/👎` y un Grafo de 66.030 Actores (`Recall@10 = 52,22%`)?*
 
 👉 **[Leer la Guía Completa Explicada de Forma Sencilla (`DOCUMENTACION_SISTEMA_NETFLIX.md`)](DOCUMENTACION_SISTEMA_NETFLIX.md)**
 
 ---
 
-## 🚀 Ejecución Rápida (1 Solo Comando)
-
-El repositorio incluye las bases optimizadas en **Parquet Snappy** (`output/parquet/`), la auditoría financiera/sesgo y la caché enriquecida en español (`data/tmdb_titles_cache.json`), lista para correr tras clonar:
+## 🚀 Ejecución Rápida (Arranque Instantáneo)
 
 ```bash
 pip install -r requirements.txt
 python run_app.py
 ```
 
-Abrí en tu navegador: **`http://127.0.0.1:8000`**
+Abrí en tu navegador: **`http://127.0.0.1:8000`** *(Podés tocar **`🎯 Tour Demo`** arriba a la derecha para un recorrido guiado de los 5 módulos).*
 
 ---
 
-## ✨ Novedades Visuales, de Producto y Analíticas (v6.0)
+## 🏆 Diferenciales Clave (v7.0)
 
-* **UI Estilo Netflix Real:** Carrusel **Top 10 con números gigantes SVG (`1`–`10`)**, **Hero Banner rotativo** (5 éxitos globales con **vista previa de video**), carga con *Skeletons* animados, insignias `TOP 10` y bordes adaptativos.
-* **Perfiles en Vivo (`¿Quién está viendo?`), `🎲 Sorprendeme` y `Continuar viendo`:** Cambiá en 1 clic entre *Tu Perfil*, *Fan K-Drama & Anime*, *Cine Argentino & Autor* e *Invitado (0 pts)* (con botón de reinicio en vivo), descubrí joyas explicadas paso a paso con **Sorprendeme** y retomá tráilers/episodios con barra roja de avance.
-* **Feedback Positivo/Negativo (`👍 / 👎`), Autocompletado y Modal Extendido:** Ajustá o descartá recomendaciones al instante, usá autocompletado desplegable (**🌍 País / 🎭 Actor / 🎬 Título**) con filtros rápidos (*Películas / Series*), explorá **Más títulos similares** dentro del modal y visualizá la **Curva de Calificación por Episodio** en series.
-* **Optimizador Matemático de Portafolio Multi-País & Tabla Ordenable:** Reparte presupuestos globales (`USD 40M–400M`) combinando Hubs Tier 1 y Joyas Escondidas sobre costos reales auditados de **TMDB (253 películas)** y **Potencial Ajustado por Sesgo IMDb**, con ordenamiento interactivo por cualquier columna.
-* **Ingeniería & Validación Científica:** Motor Híbrido v6 validado con *Leave-One-Out* (**`Recall@10 = 52,22%`**, **4,47x** vs. baseline de géneros), sesiones persistentes en **SQLite WAL**, claves protegidas en `.env`, SQL parametrizado, **Docker/Render** y **7 tests automáticos**.
+* **⚡ Motor Híbrido v7 con Caché Binaria, `SVD 96d`, Índice `O(1)` y `MMR`:** Levanta en **<1 segundo** tras cachear artefactos, capta relaciones conceptuales en sinopsis mediante reducción dimensional latente (`TruncatedSVD`), diversifica carruseles con *Maximal Marginal Relevance* y alcanza **`Recall@10 = 52,22%`** (**4,47x** sobre el baseline por géneros).
+* **🧪 Econometría Causal (`Coarsened Exact Matching`) y Matriz `País × Género`:** Empareja `1.331` títulos doblados contra `9.060` controles idénticos demostrando un **Efecto Causal Puro (`ATT`) de `+6,90 países`** (`IC 95%: [6,26 ; 7,55]`, `t = 20,99`, `p < 0,0001`), complementado con el **Mapa de Calor País × Género**, **Presupuestos Reales TMDB**, **Ajuste de Sesgo IMDb** y el **Optimizador de Portafolio Multi-País**.
+* **🎨 Experiencia Netflix Completa:** Hero rotativo con vista previa de video, **Top 10 con números gigantes SVG**, píldoras de **Moods**, **Explorador de Grafo de Talentos en Pantalla Completa**, buscador con **Autocompletado + Fuzzy Search** tolerante a errores de tipeo, selector de **Perfiles en SQLite**, **`🎲 Sorprendeme`**, **`👍/👎`**, **`Continuar viendo`**, **Curva de Episodios** y reporte PDF limpio (`@media print`).
+* **✅ Calidad de Ingeniería & CI/CD:** Credenciales en `.env`, SQL parametrizado, `Dockerfile` + `render.yaml`, pipeline unificado de 7 etapas (`python main.py --all`) y **8 tests automáticos** validados en **GitHub Actions CI**.
 
 ---
 
-## 🧪 Ejecutar Pruebas Automáticas
+## 🧪 Pruebas Automáticas y Pipeline
 
 ```bash
+# Ejecutar las 8 pruebas unitarias y de integración
 python -m unittest discover -s tests -v
+
+# Ejecutar el pipeline reproducible completo (Etapas 1 a 7)
+python main.py --all
 ```
