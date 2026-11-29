@@ -83,7 +83,9 @@ body {
 .nav-left {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 28px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .logo {
@@ -96,6 +98,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .logo-badge {
@@ -109,8 +112,10 @@ body {
 
 .nav-links {
   display: flex;
+  align-items: center;
   list-style: none;
   gap: 22px;
+  white-space: nowrap;
 }
 
 .nav-link {
@@ -119,6 +124,10 @@ body {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   transition: color 0.2s ease;
 }
 

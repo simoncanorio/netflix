@@ -73,10 +73,8 @@ document.addEventListener("DOMContentLoaded", () => {
   updateMyListBadge();
   initNavbar();
   initProfileSwitcher();
-  initSurpriseMeButtons();
   initHomeMoodBar();
   initFullscreenGraphExplorer();
-  initGuidedPresentationTour();
   initSearch();
   initDebugPanel();
   initInfiniteScroll();
@@ -193,25 +191,6 @@ function initProfileSwitcher() {
       }
     };
   }
-}
-
-function initSurpriseMeButtons() {
-  const navBtn = document.getElementById("btn-nav-surprise");
-  const heroBtn = document.getElementById("btn-hero-surprise");
-  const handler = async () => {
-    showSubtleToast("🎲 Buscando una joya internacional ideal para vos...");
-    try {
-      const res = await fetch(`${CONFIG.API_BASE}/api/user/surprise-me?session_id=${encodeURIComponent(CONFIG.SESSION_ID)}`);
-      const data = await res.json();
-      if (data && data.movie) {
-        openModal(data.movie, true, data.reasons || []);
-      }
-    } catch (err) {
-      console.error("[Surprise Me] Error:", err);
-    }
-  };
-  if (navBtn) navBtn.onclick = handler;
-  if (heroBtn) heroBtn.onclick = handler;
 }
 
 async function loadOfflineRecommenderMetrics() {
@@ -2042,7 +2021,8 @@ function updateDebugPanel() {
   const score = p.signal_score || 0;
   const threshold = 15.0;
 
-  document.getElementById("debug-score-val").textContent = score.toFixed(1);
+  const scoreEl = document.getElementById("debug-score-val");
+  if (scoreEl) scoreEl.textContent = score.toFixed(1);
   const fillPct = Math.min(100, (score / threshold) * 100);
   document.getElementById("debug-meter-fill").style.width = `${fillPct}%`;
   
@@ -2674,79 +2654,4 @@ function renderFullscreenNetworkSVG(nodes, edges) {
       executeSearch(act);
     };
   });
-}
-
-function initGuidedPresentationTour() {
-  const startBtn = document.getElementById("btn-start-tour");
-  const bar = document.getElementById("guided-tour-bar");
-  const counterEl = document.getElementById("tour-step-counter");
-  const titleEl = document.getElementById("tour-step-title");
-  const descEl = document.getElementById("tour-step-desc");
-  const prevBtn = document.getElementById("btn-tour-prev");
-  const nextBtn = document.getElementById("btn-tour-next");
-  const closeBtn = document.getElementById("btn-tour-close");
-  if (!startBtn || !bar) return;
-
-  const steps = [
-    {
-      title: "1. Catálogo Estilo Netflix con Hero Rotativo, Top 10 SVG y Moods",
-      desc: "Portada dinámica en español, números gigantes del 1 al 10, filtros de estado de ánimo y perfiles persistidos en SQLite.",
-      action: () => { clearSearchAndGoHome(); switchSection("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }
-    },
-    {
-      title: "2. Motor IA Híbrido v7 (SVD 96d + MMR) & Benchmark Recall@10 = 52.2%",
-      desc: "Abrimos el panel en vivo: combina sinopsis NLP, embeddings latentes SVD, Contextual Bandit y Grafo de 66,030 actores.",
-      action: () => { document.getElementById("debug-panel")?.classList.add("active"); }
-    },
-    {
-      title: "3. Buscador Unificado por País, Actor o Error de Tipeo (Fuzzy Search)",
-      desc: "Probamos buscar 'Argentina': despliega sus protagonistas del grafo y su cine nacional sin mezclar categorías del inicio.",
-      action: () => {
-        document.getElementById("debug-panel")?.classList.remove("active");
-        const inp = document.getElementById("search-input");
-        if (inp) inp.value = "Argentina";
-        executeSearch("Argentina");
-      }
-    },
-    {
-      title: "4. Decisión Ejecutiva, Inferencia Causal del Doblaje (CEM) y Matriz País×Género",
-      desc: "Aislamos el efecto causal puro del doblaje (+6.90 países, p < 0.0001) y mostramos qué género financiar en cada mercado.",
-      action: () => {
-        clearSearchAndGoHome();
-        switchSection("business");
-        window.scrollTo({ top: 380, behavior: "smooth" });
-      }
-    },
-    {
-      title: "5. Optimizador Matemático de Portafolio Multi-País (CAPEX Real TMDB)",
-      desc: "Distribuye USD 150M entre Hubs Propios (Corea) y Licencias de Joyas (España, Nórdicos, Argentina) multiplicando el volumen vs. Hollywood.",
-      action: () => {
-        switchSection("business");
-        document.getElementById("portfolio-optimizer-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
-    }
-  ];
-
-  let idx = 0;
-  const renderStep = () => {
-    const s = steps[idx];
-    counterEl.textContent = `Paso ${idx + 1} / ${steps.length}`;
-    titleEl.textContent = s.title;
-    descEl.textContent = s.desc;
-    prevBtn.disabled = idx === 0;
-    nextBtn.textContent = idx === steps.length - 1 ? "Finalizar ✓" : "Siguiente →";
-    s.action();
-  };
-
-  startBtn.onclick = () => {
-    idx = 0;
-    bar.style.display = "flex";
-    renderStep();
-  };
-  prevBtn.onclick = () => { if (idx > 0) { idx--; renderStep(); } };
-  nextBtn.onclick = () => {
-    if (idx < steps.length - 1) { idx++; renderStep(); }
-    else { bar.style.display = "none"; }
-  };
-  closeBtn.onclick = () => { bar.style.display = "none"; };
 }

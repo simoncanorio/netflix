@@ -31,21 +31,13 @@
     <div class="nav-right">
       <div class="search-box" id="search-box-wrap">
         <span class="search-icon">&#128269;</span>
-        <input type="text" id="search-input" class="search-input" autocomplete="off" placeholder="Buscar película, actor, género o país (ej: Argentina)...">
+        <input type="text" id="search-input" class="search-input" autocomplete="off" placeholder="Buscar película, actor, género o país...">
         <button id="btn-clear-search" class="btn-clear-search" style="display:none;" title="Limpiar búsqueda">&#10005;</button>
         <div id="search-autocomplete" class="autocomplete-dropdown" style="display:none;"></div>
       </div>
 
-      <button id="btn-nav-surprise" class="btn-surprise-nav" title="Elegir una joya internacional ideal según tu perfil y grafo">
-        &#127922; Sorprendeme
-      </button>
-
-      <button id="btn-start-tour" class="btn-tour-nav" title="Recorrido interactivo de 60 segundos para presentación o entrevista">
-        &#127919; Tour Demo
-      </button>
-
-      <button id="btn-toggle-debug" class="btn-debug" title="Ver Grafo de Actores, Bandit y Perfil (Ctrl+D)">
-        <span>&#9881; Grafo & IA</span>
+      <!-- Botón Grafo & IA oculto de la vista (el panel sigue disponible en segundo plano con Ctrl+D) -->
+      <button id="btn-toggle-debug" class="btn-debug" style="display:none;" aria-hidden="true">
         <span class="badge-signal" id="debug-score-val">0.0</span>
       </button>
 
@@ -116,7 +108,6 @@
           <div class="hero-actions">
             <button class="btn-play btn-hero-play">&#9658; Ver Tráiler / Reproducir</button>
             <button class="btn-info btn-hero-info">&#9432; Más información</button>
-            <button class="btn-surprise-hero" id="btn-hero-surprise">&#127922; Sorprendeme</button>
           </div>
         </div>
 
@@ -129,7 +120,7 @@
         <div class="hero-fade-bottom"></div>
       </section>
 
-      <!-- BARRA RÁPIDA DE "ESTADOS DE ÁNIMO" (MOODS) + ACCESO AL MAPA DE TALENTOS EN GRANDE -->
+      <!-- BARRA RÁPIDA DE "ESTADOS DE ÁNIMO" (MOODS) -->
       <div class="home-mood-bar" id="home-mood-bar">
         <div class="mood-pills-left">
           <span class="mood-bar-label">Explorar por clima:</span>
@@ -139,9 +130,6 @@
           <button class="mood-pill" data-mood="top10_hits">&#128293; Fenómenos Top 10</button>
           <button class="mood-pill" data-mood="mind_bending">&#129327; Tramas Complejas</button>
         </div>
-        <button id="btn-home-open-graph" class="btn-open-graph-hero">
-          &#128376; Explorar Red de Talentos (Pantalla Completa)
-        </button>
       </div>
 
       <!-- CONTENEDOR DE CARRUSELES DINÁMICOS (CON SKELETONS DE CARGA INICIAL) -->
@@ -817,20 +805,6 @@
         </div>
         <span style="color:#777;">Índice invertido O(1) + Embeddings SVD 96d activos</span>
       </div>
-    </div>
-  </div>
-
-  <!-- BARRA FLOTANTE DE TOUR GUIADO PARA PRESENTACIÓN / DEFENSA ORAL -->
-  <div id="guided-tour-bar" class="guided-tour-bar" style="display:none;">
-    <div class="tour-step-badge" id="tour-step-counter">Paso 1 / 5</div>
-    <div class="tour-text-box">
-      <strong id="tour-step-title">Título del Paso</strong>
-      <div id="tour-step-desc">Explicación breve para presentar en vivo.</div>
-    </div>
-    <div class="tour-controls">
-      <button id="btn-tour-prev" class="btn-tour-ctrl">&#8592; Anterior</button>
-      <button id="btn-tour-next" class="btn-tour-ctrl primary">Siguiente &#8594;</button>
-      <button id="btn-tour-close" class="btn-tour-ctrl close">&#10005;</button>
     </div>
   </div>
 

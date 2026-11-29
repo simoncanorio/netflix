@@ -70,10 +70,11 @@ En vez de invertir a ciegas, medimos en qué género brilla cada mercado:
    * Combina palabras exactas (`TF-IDF`) con **96 dimensiones de significado latente (`TruncatedSVD`)**, conectando historias similares aunque usen palabras distintas.
    * Aplica **Maximal Marginal Relevance (`MMR`)** para no llenarte la pantalla con 10 películas casi idénticas.
    * Validado científicamente: **`Recall@10 = 52,22%`** vs. `11,67%` del baseline por géneros (**4,5 veces más preciso**).
-3. **Experiencia Completa Estilo Netflix:**
-   * **Hero Rotativo con Vista Previa de Video**, **Top 10 con números gigantes SVG (`1`–`10`)**, **Píldoras de Estado de Ánimo (*Moods*)**, **Perfiles en vivo (`¿Quién está viendo?`)**, botón **`🎲 Sorprendeme`**, **`👍 / 👎`**, **`Continuar viendo`** y **Curva de Notas por Episodio** en series.
+3. **Experiencia Limpia Estilo Netflix:**
+   * **Barra superior despejada:** Solo muestra las secciones principales en una sola línea, el buscador inteligente y tu perfil activo.
+   * **Hero Rotativo con Vista Previa de Video**, **Top 10 con números gigantes SVG (`1`–`10`)**, **Píldoras de Estado de Ánimo (*Moods*)**, **Perfiles en vivo (`¿Quién está viendo?`)**, **`👍 / 👎`**, **`Continuar viendo`** y **Curva de Notas por Episodio** en series.
    * **Buscador Inteligente con Autocompletado y Tolerancia a Errores (*Fuzzy Search*):** Si escribís `"stranger tings"` o `"darin"` sin tilde, te corrige automáticamente y encuentra los títulos y actores.
-   * **🕸️ Mapa de Talentos en Pantalla Completa y `🎯 Tour Demo`:** Podés abrir la red interactiva de actores en grande, usar el **recorrido guiado de 5 pasos** para exponer el trabajo o imprimir un **Reporte Ejecutivo PDF limpio** (`@media print`).
+   * **Panel Técnico Oculto (`Ctrl + D`):** El diagnóstico del **Grafo de Actores** y las métricas de IA permanecen ocultos para no ensuciar la vista; presionando **`Ctrl + D`** podés abrirlos (y tocar *Ampliar* para ver la red en pantalla completa) o imprimir un **Reporte Ejecutivo PDF limpio** (`@media print`).
 
 ---
 
