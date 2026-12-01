@@ -35,6 +35,8 @@ from config import (
     BASE_DIR, WEB_DIR, PARQUET_FILES, REPORTS_DIR, CACHE_DIR,
     MIN_HOVER_DWELL_MS, INTERACTION_WEIGHTS, INTERACTION_DECAY, SIGNAL_THRESHOLD_GEMS
 )
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from src.paises import PAISES_ES, formatear_pais, obtener_nombre_pais, obtener_iso3, buscar_codigo_pais_por_nombre
 from src.stage5_recommender import CrossBorderRecommender
@@ -62,8 +64,10 @@ print("[Server] Inicializando CrossBorderRecommender, Grafo de Actores y base an
 recommender = CrossBorderRecommender()
 tmdb_client = TMDBClient()
 
-# Caché persistente en disco y memoria de metadatos TMDB
+# Caché persistente en disco y memoria de metadatos TMDB con bloqueo thread-safe y escritura atómica
 TMDB_CACHE_FILE = BASE_DIR / "data" / "tmdb_titles_cache.json"
+TMDB_CACHE_LOCK = threading.Lock()
+_BG_DIRTY_COUNT = 0
 TMDB_CACHE = {}
 if TMDB_CACHE_FILE.exists():
     try:
@@ -75,10 +79,15 @@ if TMDB_CACHE_FILE.exists():
 
 
 def save_tmdb_cache_safely():
-    try:
-        TMDB_CACHE_FILE.write_text(json.dumps(TMDB_CACHE, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    """Escritura atómica thread-safe (.tmp -> os.replace) para evitar corrupción o truncado del JSON."""
+    with TMDB_CACHE_LOCK:
+        try:
+            tmp_path = TMDB_CACHE_FILE.with_suffix(".json.tmp")
+            payload = json.dumps(TMDB_CACHE, ensure_ascii=False, indent=2)
+            tmp_path.write_text(payload, encoding="utf-8")
+            os.replace(tmp_path, TMDB_CACHE_FILE)
+        except Exception:
+            pass
 
 
 SEASON_CACHE = {}
@@ -1793,21 +1802,35 @@ def get_titles_by_country(code: str, limit: int = 15):
 # ==============================================================================
 
 def _warm_tmdb_entry_bg(tconst: str, fallback_title: str = ""):
-    """Hidrata en segundo plano un título faltante en TMDB sin bloquear hilos HTTP de pósters."""
-    if not tmdb_client.is_configured or tconst in TMDB_CACHE:
+    """Hidrata en segundo plano un título faltante en TMDB de forma thread-safe y persiste por lotes atómicos."""
+    global _BG_DIRTY_COUNT
+    if not tmdb_client.is_configured:
         return
+    with TMDB_CACHE_LOCK:
+        if tconst in TMDB_CACHE:
+            return
     try:
         info = tmdb_client.find_by_imdb_id(tconst, language="es-ES")
         if info:
-            TMDB_CACHE[tconst] = {
-                "tconst": tconst,
-                "tmdb_id": info.get("id"),
-                "media_type": info.get("media_type"),
-                "poster_path": info.get("poster_path"),
-                "backdrop_path": info.get("backdrop_path"),
-                "title": info.get("title") or info.get("name") or fallback_title,
-                "overview_es": info.get("overview") or ""
-            }
+            should_flush = False
+            with TMDB_CACHE_LOCK:
+                existing = TMDB_CACHE.get(tconst, {})
+                existing.update({
+                    "tconst": tconst,
+                    "tmdb_id": info.get("id"),
+                    "media_type": info.get("media_type"),
+                    "poster_path": info.get("poster_path") or existing.get("poster_path"),
+                    "backdrop_path": info.get("backdrop_path") or existing.get("backdrop_path"),
+                    "title": info.get("title") or info.get("name") or fallback_title,
+                    "overview_es": info.get("overview") or existing.get("overview_es", "")
+                })
+                TMDB_CACHE[tconst] = existing
+                _BG_DIRTY_COUNT += 1
+                if _BG_DIRTY_COUNT >= 8:
+                    _BG_DIRTY_COUNT = 0
+                    should_flush = True
+            if should_flush:
+                save_tmdb_cache_safely()
     except Exception:
         pass
 

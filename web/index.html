@@ -489,7 +489,7 @@
         <div class="map-card-header">
           <div>
             <h3 style="font-size: 17px; font-weight: 700;">📈 Evolución Histórica: ¿Cambio Tecnológico o Calidad de Producto?</h3>
-            <p style="font-size: 12px; color: #888;">Tasa de exportación global (&ge;10 países en title.akas) a través de las 4 eras tecnológicas (1980–2024)</p>
+            <p style="font-size: 12px; color: #888;">Tasa de exportación internacional (&ge;5 regiones en title.akas) a través de las 4 eras tecnológicas (1980–2024)</p>
           </div>
         </div>
         <div id="history-eras-plotly" class="plotly-chart-box" style="height: 320px;"></div>
@@ -768,10 +768,10 @@
     </div>
 
     <div style="margin-top: 8px; border-top: 1px solid #2a2a2a; padding-top: 8px;">
-      <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación Sin Fuga (Zero-Leakage @ K=10):</strong>
+      <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación Usuarios Reales MovieLens (Zero-Leakage @ K=10):</strong>
       <div id="debug-offline-benchmark" style="margin-top: 4px; background: #151515; border: 1px solid #282828; border-radius: 4px; padding: 6px 8px; font-size: 10px; color: #bbb; line-height: 1.45;">
-        <div><strong style="color:#46d369;">Híbrido Dual L2 + SVD + Grafo:</strong> Recall@10 <strong>3.0%</strong> (6x vs Géneros) | NDCG <strong>0.019</strong> (12x)</div>
-        <div style="color:#888;">Solo Géneros: 0.5% • Popularidad: 0.0% • Catálogo completo: 19,335 obras</div>
+        <div><strong style="color:#46d369;">Híbrido CF MovieLens + Grafo:</strong> Recall@10 <strong>4.75%</strong> (9.5x vs Géneros) | NDCG <strong>0.026</strong></div>
+        <div style="color:#888;">Contenido+Grafo: 3.75% • Pop: 2.75% • Géneros: 0.50% (400 usuarios reales)</div>
       </div>
     </div>
 

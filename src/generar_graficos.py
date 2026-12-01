@@ -56,7 +56,7 @@ def graficar_evolucion_historica():
         era,
         mercado,
         ROUND(MEDIAN(num_regiones), 1) AS mediana_regiones,
-        ROUND(AVG(CASE WHEN num_regiones >= 10 THEN 1.0 ELSE 0.0 END) * 100, 1) AS pct_spillover_global
+        ROUND(AVG(CASE WHEN num_regiones >= 5 THEN 1.0 ELSE 0.0 END) * 100, 1) AS pct_spillover_global
     FROM categorized
     WHERE era IS NOT NULL
     GROUP BY era, mercado
@@ -77,9 +77,9 @@ def graficar_evolucion_historica():
         linewidth=0.8
     )
     
-    ax1.set_title("Evolución de la Tasa de Expansión Global (Spillover en >= 10 Regiones)", fontsize=14, fontweight="bold", pad=15)
+    ax1.set_title("Evolución de la Tasa de Expansión Internacional (Spillover en >= 5 Regiones)", fontsize=14, fontweight="bold", pad=15)
     ax1.set_xlabel("Hito Tecnológico / Era de Distribución", fontsize=12, labelpad=10)
-    ax1.set_ylabel("% de Títulos con Expansión Global (>=10 Regiones)", fontsize=12)
+    ax1.set_ylabel("% de Títulos con Derrame Internacional (>=5 Regiones)", fontsize=12)
     ax1.set_ylim(0, 100)
     
     for p in ax1.patches:
@@ -108,10 +108,12 @@ def graficar_matriz_hubs_y_joyas():
     fig, ax = plt.subplots(figsize=(13, 8), dpi=300)
     
     colors = {
-        "Tier 1 Global Hub (Invertir en Estudio Propio)": "#E50914",      # Rojo Netflix
-        "Joya Escondida / Alta Calidad (Adquisición de Licencias Baratas)": "#1a1a1a", # Negro Netflix
-        "Hub de Distribución Regional": "#564d4d",                        # Gris
-        "Retención Doméstica": "#b3b3b3"                                  # Gris claro
+        "Tier 1 Global Hub (Invertir en Estudio Propio)": "#E50914",
+        "Joya Escondida Low-Cost (First-Look Deals & Licencias)": "#ff9f1c",
+        "Co-Producción Estratégica en Mercado Maduro": "#2a9d8f",
+        "Hub de Exportación Regional Comercial": "#564d4d",
+        "Mercado Restringido (Sin SVOD Directo • Solo Licencias Selectivas)": "#6c757d",
+        "Catálogo de Retención Doméstica": "#b3b3b3"
     }
     
     for estrategia, grupo in df_hubs.groupby("estrategia_netflix"):
@@ -205,12 +207,27 @@ def graficar_horas_netflix_por_pais():
     return out_file
 
 def generar_dashboard_interactivo_html():
-    """Genera un archivo HTML interactivo con Plotly para abrir en el navegador."""
+    """Genera un archivo HTML interactivo con Plotly alineado dinámicamente con los Parquets maestros."""
     print("-> Generando Dashboard Interactivo en HTML con Plotly...")
     con = duckdb.connect()
     hubs_p = PARQUET_FILES["hubs"]
+    master_p = PARQUET_FILES["master"]
     df_hubs = con.execute(f"SELECT * FROM '{hubs_p.as_posix()}'").df()
-    
+
+    total_titulos, total_horas_b, svod_spillover_pct = con.execute(f"""
+        SELECT
+            COUNT(*),
+            ROUND(COALESCE(SUM(CASE WHEN domestic_region NOT IN ('US', 'GB') THEN netflix_horas_vistas ELSE 0 END), 0) / 1e9, 1),
+            ROUND(AVG(CASE WHEN startYear BETWEEN 2017 AND 2024 AND domestic_region NOT IN ('US', 'GB', 'UNKNOWN') AND num_regiones >= 5 THEN 1.0
+                           WHEN startYear BETWEEN 2017 AND 2024 AND domestic_region NOT IN ('US', 'GB', 'UNKNOWN') THEN 0.0
+                           ELSE NULL END) * 100.0, 1)
+        FROM '{master_p.as_posix()}'
+    """).fetchone()
+    con.close()
+
+    tier1_list = df_hubs[df_hubs["estrategia_netflix"].str.contains("Tier 1", na=False)]["pais"].head(3).tolist()
+    tier1_str = ", ".join(tier1_list) if tier1_list else "KR - Corea del Sur, ES - España"
+
     fig_scatter = px.scatter(
         df_hubs,
         x="reach_lift",
@@ -229,11 +246,13 @@ def generar_dashboard_interactivo_html():
         },
         color_discrete_map={
             "Tier 1 Global Hub (Invertir en Estudio Propio)": "#E50914",
-            "Joya Escondida / Alta Calidad (Adquisición de Licencias Baratas)": "#221f1f",
-            "Hub de Distribución Regional": "#6c757d",
-            "Retención Doméstica": "#adb5bd"
+            "Joya Escondida Low-Cost (First-Look Deals & Licencias)": "#ff9f1c",
+            "Co-Producción Estratégica en Mercado Maduro": "#2a9d8f",
+            "Hub de Exportación Regional Comercial": "#564d4d",
+            "Mercado Restringido (Sin SVOD Directo • Solo Licencias Selectivas)": "#6c757d",
+            "Catálogo de Retención Doméstica": "#adb5bd"
         },
-        title="<b>Matriz Interactiva: Dónde Invertir en Producción vs. Licencias</b>"
+        title="<b>Matriz Interactiva: Dónde Invertir en Producción vs. Co-Producción y Licencias</b>"
     )
     fig_scatter.add_hline(y=0, line_dash="dash", line_color="gray")
     fig_scatter.add_vline(x=0, line_dash="dash", line_color="gray")
@@ -287,19 +306,19 @@ def generar_dashboard_interactivo_html():
             <div class="kpi-row">
                 <div class="kpi-card">
                     <div class="kpi-title">Títulos Depurados Analizados</div>
-                    <div class="kpi-value">132,887</div>
+                    <div class="kpi-value">{int(total_titulos):,}</div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-title">Horas Vistas en Top 10 (No-Anglo)</div>
-                    <div class="kpi-value">72.7 B hrs</div>
+                    <div class="kpi-value">{float(total_horas_b or 0):.1f} B hrs</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-title">Spillover Global SVOD (>=10 Regiones)</div>
-                    <div class="kpi-value">63.4%</div>
+                    <div class="kpi-title">Spillover Global SVOD (>=5 Regiones)</div>
+                    <div class="kpi-value">{float(svod_spillover_pct or 0):.1f}%</div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-title">Hubs Tier 1 Prioritarios</div>
-                    <div class="kpi-value">KR - Corea, ES - España, DK - Dinamarca</div>
+                    <div class="kpi-value">{tier1_str}</div>
                 </div>
             </div>
             

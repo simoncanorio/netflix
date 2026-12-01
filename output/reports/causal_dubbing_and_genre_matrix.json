@@ -3,126 +3,126 @@
     "method": "Pre-Treatment Coarsened Exact Matching (País + Género + Lustro + Formato + Metraje + Reputación Ex-Ante del Director)",
     "proxy_note": "num_idiomas >= 4 en title.akas mide Localización Internacional Multi-Idioma (proxy de doblaje/subtitulado comercial)",
     "post_treatment_free": true,
-    "matched_treated_titles": 1697,
-    "matched_control_titles": 12740,
-    "naive_diff_regions": 14.46,
+    "matched_treated_titles": 13588,
+    "matched_control_titles": 27598,
+    "naive_diff_regions": 18.63,
     "naive_multiplier": 3.07,
-    "causal_att_regions": 12.02,
+    "causal_att_regions": 15.71,
     "causal_ci95": [
-      10.89,
-      13.16
+      14.87,
+      16.54
     ],
-    "causal_multiplier": 2.28,
-    "t_stat": 20.82,
+    "causal_multiplier": 2.34,
+    "t_stat": 36.83,
     "p_value_str": "< 0.0001",
-    "confounding_explained_pct": 16.9,
+    "confounding_explained_pct": 15.7,
     "by_country": [
-      {
-        "codigo_pais": "AR",
-        "pais": "AR - Argentina",
-        "base_sin_localizar_matched": 1.0,
-        "att_regiones_extra": 54.0,
-        "multiplicador_causal_neto": 55.0,
-        "titulos_emparejados": 1
-      },
-      {
-        "codigo_pais": "ES",
-        "pais": "ES - España",
-        "base_sin_localizar_matched": 3.4,
-        "att_regiones_extra": 34.06,
-        "multiplicador_causal_neto": 11.15,
-        "titulos_emparejados": 12
-      },
-      {
-        "codigo_pais": "JP",
-        "pais": "JP - Japón",
-        "base_sin_localizar_matched": 5.4,
-        "att_regiones_extra": 30.38,
-        "multiplicador_causal_neto": 6.66,
-        "titulos_emparejados": 8
-      },
-      {
-        "codigo_pais": "FR",
-        "pais": "FR - Francia",
-        "base_sin_localizar_matched": 5.0,
-        "att_regiones_extra": 30.25,
-        "multiplicador_causal_neto": 7.01,
-        "titulos_emparejados": 14
-      },
       {
         "codigo_pais": "DK",
         "pais": "DK - Dinamarca",
-        "base_sin_localizar_matched": 9.9,
-        "att_regiones_extra": 29.11,
-        "multiplicador_causal_neto": 3.94,
-        "titulos_emparejados": 7
-      },
-      {
-        "codigo_pais": "DE",
-        "pais": "DE - Alemania",
-        "base_sin_localizar_matched": 3.3,
-        "att_regiones_extra": 28.89,
-        "multiplicador_causal_neto": 9.68,
-        "titulos_emparejados": 9
-      },
-      {
-        "codigo_pais": "BR",
-        "pais": "BR - Brasil",
-        "base_sin_localizar_matched": 3.8,
-        "att_regiones_extra": 25.33,
-        "multiplicador_causal_neto": 7.64,
-        "titulos_emparejados": 7
+        "base_sin_localizar_matched": 9.2,
+        "att_regiones_extra": 21.85,
+        "multiplicador_causal_neto": 3.38,
+        "titulos_emparejados": 45
       },
       {
         "codigo_pais": "NO",
         "pais": "NO - Noruega",
-        "base_sin_localizar_matched": 2.0,
-        "att_regiones_extra": 25.0,
-        "multiplicador_causal_neto": 13.5,
-        "titulos_emparejados": 1
-      },
-      {
-        "codigo_pais": "KR",
-        "pais": "KR - Corea del Sur",
-        "base_sin_localizar_matched": 9.6,
-        "att_regiones_extra": 22.56,
-        "multiplicador_causal_neto": 3.35,
-        "titulos_emparejados": 22
-      },
-      {
-        "codigo_pais": "IT",
-        "pais": "IT - Italia",
-        "base_sin_localizar_matched": 3.9,
-        "att_regiones_extra": 20.93,
-        "multiplicador_causal_neto": 6.41,
-        "titulos_emparejados": 5
+        "base_sin_localizar_matched": 8.9,
+        "att_regiones_extra": 20.5,
+        "multiplicador_causal_neto": 3.31,
+        "titulos_emparejados": 24
       },
       {
         "codigo_pais": "IN",
         "pais": "IN - India",
-        "base_sin_localizar_matched": 6.1,
-        "att_regiones_extra": 13.23,
-        "multiplicador_causal_neto": 3.17,
-        "titulos_emparejados": 74
+        "base_sin_localizar_matched": 11.7,
+        "att_regiones_extra": 20.23,
+        "multiplicador_causal_neto": 2.74,
+        "titulos_emparejados": 6158
       },
       {
         "codigo_pais": "TR",
         "pais": "TR - Turquía",
-        "base_sin_localizar_matched": 6.5,
-        "att_regiones_extra": 3.99,
-        "multiplicador_causal_neto": 1.61,
-        "titulos_emparejados": 172
+        "base_sin_localizar_matched": 8.8,
+        "att_regiones_extra": 18.18,
+        "multiplicador_causal_neto": 3.06,
+        "titulos_emparejados": 345
+      },
+      {
+        "codigo_pais": "FR",
+        "pais": "FR - Francia",
+        "base_sin_localizar_matched": 12.0,
+        "att_regiones_extra": 15.99,
+        "multiplicador_causal_neto": 2.34,
+        "titulos_emparejados": 625
+      },
+      {
+        "codigo_pais": "IT",
+        "pais": "IT - Italia",
+        "base_sin_localizar_matched": 9.7,
+        "att_regiones_extra": 15.73,
+        "multiplicador_causal_neto": 2.62,
+        "titulos_emparejados": 154
+      },
+      {
+        "codigo_pais": "AR",
+        "pais": "AR - Argentina",
+        "base_sin_localizar_matched": 13.5,
+        "att_regiones_extra": 14.64,
+        "multiplicador_causal_neto": 2.09,
+        "titulos_emparejados": 307
+      },
+      {
+        "codigo_pais": "ES",
+        "pais": "ES - España",
+        "base_sin_localizar_matched": 10.0,
+        "att_regiones_extra": 14.33,
+        "multiplicador_causal_neto": 2.43,
+        "titulos_emparejados": 216
+      },
+      {
+        "codigo_pais": "DE",
+        "pais": "DE - Alemania",
+        "base_sin_localizar_matched": 10.0,
+        "att_regiones_extra": 14.21,
+        "multiplicador_causal_neto": 2.43,
+        "titulos_emparejados": 541
+      },
+      {
+        "codigo_pais": "KR",
+        "pais": "KR - Corea del Sur",
+        "base_sin_localizar_matched": 16.1,
+        "att_regiones_extra": 13.96,
+        "multiplicador_causal_neto": 1.87,
+        "titulos_emparejados": 196
+      },
+      {
+        "codigo_pais": "BR",
+        "pais": "BR - Brasil",
+        "base_sin_localizar_matched": 10.5,
+        "att_regiones_extra": 12.83,
+        "multiplicador_causal_neto": 2.23,
+        "titulos_emparejados": 342
+      },
+      {
+        "codigo_pais": "JP",
+        "pais": "JP - Japón",
+        "base_sin_localizar_matched": 12.9,
+        "att_regiones_extra": 9.52,
+        "multiplicador_causal_neto": 1.74,
+        "titulos_emparejados": 3967
       }
     ]
   },
   "window_sensitivity_2021_2024": {
-    "spearman_rank_correlation": 0.802,
+    "spearman_rank_correlation": 0.923,
     "top3_strict_2021_2024": [
       "KR - Corea del Sur",
       "IN - India",
-      "AU - Australia"
+      "AR - Argentina"
     ],
-    "conclusion": "Alta robustez temporal (ρ = 0.802): restringir al período 2021-2024 del tracker Top 10 conserva los líderes."
+    "conclusion": "Alta robustez temporal (ρ = 0.923): restringir al período 2021-2024 del tracker Top 10 conserva los líderes."
   },
   "genre_specialization": {
     "countries_codes": [
@@ -175,198 +175,198 @@
     ],
     "z_matrix": [
       [
-        99.0,
-        97.0,
         89.6,
+        73.5,
+        66.1,
+        81.0,
+        80.1,
+        60.5,
+        66.7,
+        28.2
+      ],
+      [
+        70.6,
+        78.0,
+        46.1,
+        37.4,
+        37.6,
+        40.0,
+        51.4,
+        25.0
+      ],
+      [
+        77.9,
+        79.3,
+        36.1,
+        43.8,
+        55.0,
+        76.7,
+        51.6,
+        25.0
+      ],
+      [
+        72.2,
+        64.0,
+        46.4,
+        49.3,
+        49.6,
         99.0,
-        90.0,
-        45.0,
-        79.4,
-        45.0
-      ],
-      [
-        62.7,
-        86.5,
-        58.2,
-        37.9,
-        27.4,
-        48.9,
-        58.8,
+        54.5,
         25.0
       ],
       [
-        59.4,
-        25.0,
-        43.6,
-        66.4,
-        48.8,
-        88.5,
-        28.8,
+        71.0,
+        66.1,
+        45.1,
+        36.7,
+        40.0,
+        52.8,
+        54.5,
         25.0
       ],
       [
+        85.1,
+        84.8,
+        48.4,
+        53.8,
         64.1,
-        61.5,
-        25.0,
-        52.6,
-        25.0,
-        45.0,
-        53.5,
-        25.0
-      ],
-      [
-        58.3,
-        59.6,
-        47.5,
-        31.3,
-        25.0,
-        45.0,
-        29.7,
-        25.0
-      ],
-      [
-        78.8,
-        86.2,
-        62.3,
-        66.4,
-        59.1,
-        33.2,
-        65.1,
-        45.0
-      ],
-      [
+        88.8,
         67.3,
-        45.0,
-        45.0,
-        45.0,
+        32.5
+      ],
+      [
+        66.0,
+        58.0,
+        44.7,
+        62.2,
         25.0,
-        45.0,
-        45.0,
+        37.6,
+        83.3,
         45.0
       ],
       [
-        54.3,
-        56.4,
-        41.1,
-        25.0,
-        25.0,
-        45.0,
-        45.0,
-        45.0
+        76.9,
+        69.1,
+        41.9,
+        51.4,
+        53.4,
+        64.7,
+        45.5,
+        40.3
       ],
       [
-        50.4,
-        47.9,
-        45.0,
+        69.7,
+        68.8,
         25.0,
-        25.0,
-        45.0,
-        34.4,
-        45.0
+        35.7,
+        37.6,
+        61.5,
+        50.0,
+        25.0
       ],
       [
-        46.5,
-        45.0,
-        45.0,
-        45.0,
-        25.0,
-        45.0,
-        45.0,
-        45.0
-      ],
-      [
-        38.8,
-        32.3,
-        26.9,
-        25.0,
-        25.0,
-        57.5,
+        58.2,
+        28.2,
+        26.0,
+        59.4,
+        28.6,
+        50.7,
         25.0,
         45.0
       ],
       [
-        46.2,
-        46.3,
+        66.1,
+        54.8,
+        35.7,
+        25.7,
+        44.1,
+        58.1,
+        44.2,
+        25.0
+      ],
+      [
+        73.2,
+        86.3,
         25.0,
+        29.4,
         25.0,
-        25.0,
-        25.0,
-        25.0,
+        43.7,
+        60.4,
         25.0
       ]
     ],
     "flagship_by_country": {
       "KR": {
         "genre_es": "Drama",
-        "score": 99.0,
-        "rating_bayes": 7.42,
-        "titulos": 54
+        "score": 89.6,
+        "rating_bayes": 6.93,
+        "titulos": 551
       },
       "ES": {
         "genre_es": "Crimen",
-        "score": 86.5,
-        "rating_bayes": 6.84,
-        "titulos": 21
+        "score": 78.0,
+        "rating_bayes": 6.64,
+        "titulos": 109
       },
       "JP": {
-        "genre_es": "Animación",
-        "score": 88.5,
-        "rating_bayes": 7.22,
-        "titulos": 23
+        "genre_es": "Crimen",
+        "score": 79.3,
+        "rating_bayes": 6.63,
+        "titulos": 1383
       },
       "FR": {
-        "genre_es": "Drama",
-        "score": 64.1,
-        "rating_bayes": 6.77,
-        "titulos": 134
+        "genre_es": "Animación",
+        "score": 99.0,
+        "rating_bayes": 6.9,
+        "titulos": 79
       },
       "DE": {
-        "genre_es": "Crimen",
-        "score": 59.6,
-        "rating_bayes": 6.83,
-        "titulos": 57
+        "genre_es": "Drama",
+        "score": 71.0,
+        "rating_bayes": 6.69,
+        "titulos": 2639
       },
       "IN": {
-        "genre_es": "Crimen",
-        "score": 86.2,
-        "rating_bayes": 7.5,
-        "titulos": 69
+        "genre_es": "Animación",
+        "score": 88.8,
+        "rating_bayes": 6.62,
+        "titulos": 410
       },
       "DK": {
-        "genre_es": "Drama",
-        "score": 67.3,
-        "rating_bayes": 6.91,
-        "titulos": 24
+        "genre_es": "Misterio",
+        "score": 83.3,
+        "rating_bayes": 6.8,
+        "titulos": 15
       },
       "AR": {
-        "genre_es": "Crimen",
-        "score": 56.4,
-        "rating_bayes": 6.78,
-        "titulos": 13
+        "genre_es": "Drama",
+        "score": 76.9,
+        "rating_bayes": 6.7,
+        "titulos": 677
       },
       "IT": {
         "genre_es": "Drama",
-        "score": 50.4,
+        "score": 69.7,
         "rating_bayes": 6.7,
-        "titulos": 110
+        "titulos": 488
       },
       "NO": {
-        "genre_es": "Drama",
-        "score": 46.5,
-        "rating_bayes": 6.6,
-        "titulos": 16
+        "genre_es": "Acción",
+        "score": 59.4,
+        "rating_bayes": 6.48,
+        "titulos": 21
       },
       "BR": {
         "genre_es": "Drama",
-        "score": 38.8,
-        "rating_bayes": 6.71,
-        "titulos": 120
+        "score": 66.1,
+        "rating_bayes": 6.68,
+        "titulos": 1080
       },
       "TR": {
         "genre_es": "Crimen",
-        "score": 46.3,
-        "rating_bayes": 6.49,
-        "titulos": 151
+        "score": 86.3,
+        "rating_bayes": 6.74,
+        "titulos": 117
       }
     }
   }

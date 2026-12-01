@@ -204,11 +204,12 @@ async function loadOfflineRecommenderMetrics() {
     const box = document.getElementById("debug-offline-benchmark");
     if (!box || !data || !data.models || !data.models.Hibrido_NLP_Grafo_v5) return;
     const hyb = data.models.Hibrido_NLP_Grafo_v5;
-    const gen = data.models.Baseline_Solo_Generos || { recall_at_k: 11.7, ndcg_at_k: 0.058 };
-    const pop = data.models.Baseline_Popularidad || { recall_at_k: 0.0 };
+    const cg = data.models.Solo_Contenido_y_Grafo || { recall_at_k: 3.75 };
+    const gen = data.models.Baseline_Solo_Generos || { recall_at_k: 0.5, ndcg_at_k: 0.002 };
+    const pop = data.models.Baseline_Popularidad || { recall_at_k: 2.75 };
     box.innerHTML = `
-      <div><strong style="color:#46d369;">Híbrido NLP + Grafo v5:</strong> Recall@${data.k || 10} <strong>${hyb.recall_at_k}%</strong> | NDCG <strong>${Number(hyb.ndcg_at_k).toFixed(3)}</strong></div>
-      <div style="color:#888;">Solo Géneros: ${gen.recall_at_k}% (${Number(gen.ndcg_at_k).toFixed(3)}) • Pop: ${pop.recall_at_k}% • SQLite WAL</div>
+      <div><strong style="color:#46d369;">Híbrido CF MovieLens + Grafo:</strong> Recall@${data.k || 10} <strong>${hyb.recall_at_k}%</strong> | NDCG <strong>${Number(hyb.ndcg_at_k).toFixed(3)}</strong></div>
+      <div style="color:#888;">Contenido+Grafo: ${cg.recall_at_k}% • Pop: ${pop.recall_at_k}% • Géneros: ${gen.recall_at_k}% (${data.n_sessions_evaluated || 400} usuarios reales)</div>
     `;
   } catch (err) {
     console.warn("[Metrics] Error cargando benchmark offline:", err);
@@ -1813,6 +1814,8 @@ function renderQuadrantScatterPlotly(ranking, benchmark) {
   const colors = topRows.map(r => {
     if (r.estrategia_netflix.includes("Tier 1")) return "#e50914";
     if (r.estrategia_netflix.includes("Joya")) return "#ffc107";
+    if (r.estrategia_netflix.includes("Co-Producción")) return "#2a9d8f";
+    if (r.estrategia_netflix.includes("Restringido")) return "#6c757d";
     return "#46d369";
   });
 
@@ -1966,7 +1969,7 @@ function renderHistoryErasPlotly(erasHistory) {
     legend: { orientation: "h", y: 1.15, font: { color: "#ccc", size: 10.5 } },
     xaxis: { tickfont: { color: "#ccc", size: 10 }, gridcolor: "#222" },
     yaxis: {
-      title: { text: "% Títulos con Derrame Global (≥10 países)", font: { color: "#bbb", size: 10.5 } },
+      title: { text: "% Títulos con Derrame Internacional (≥5 regiones)", font: { color: "#bbb", size: 10.5 } },
       tickfont: { color: "#999" },
       gridcolor: "#262626"
     }

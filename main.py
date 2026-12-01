@@ -1,16 +1,16 @@
 """
-Orquestador Principal del Pipeline de Analítica, Econometría Causal e IA para Netflix (v8.0).
+Orquestador Principal del Pipeline de Analítica, Econometría Causal e IA Colaborativa para Netflix (v9.0).
 Permite ejecutar etapas individuales o el pipeline reproducible completo de punta a punta:
 
 Uso:
-    python main.py --all           # Ejecuta las 7 etapas completas (Ingesta -> Causalidad -> Benchmark IA sin fuga)
+    python main.py --all           # Ejecuta las 7 etapas completas (Ingesta -> Causalidad -> Benchmark MovieLens)
     python main.py --stage 1       # Etapa 1: Ingesta DuckDB, Downcasting y Parquet Snappy
-    python main.py --stage 2       # Etapa 2: Joins 1:1, Desambiguación Canónica SQL, Corrección TMDB y Bayes
-    python main.py --stage 3       # Etapa 3: Evolución Histórica (VHS a Global SVOD)
-    python main.py --stage 4       # Etapa 4: Matriz de Hubs y Joyas Escondidas (con sensibilidad 2021-2024)
-    python main.py --stage 5       # Etapa 5: Indexación Motor Híbrido v8 (Meta+Sinopsis L2 + SVD + Grafo O(1) + MMR)
-    python main.py --stage 6       # Etapa 6: Presupuestos USD Constantes 2024 (CPI), Sesgo Empírico IMDb y Causalidad Pre-Tratamiento
-    python main.py --stage 7       # Etapa 7: Evaluación Leave-One-Out Sin Circularidad (Cohortes por Autor Independiente)
+    python main.py --stage 2       # Etapa 2: Joins 1:1, País Productor Real (sin sesgo alfabético/XWW), Directores (99.1%) y Bayes
+    python main.py --stage 3       # Etapa 3: Evolución Histórica (VHS a Global SVOD, umbral unificado >=5 regiones)
+    python main.py --stage 4       # Etapa 4: Matriz de Hubs, Co-Producciones Maduras, Joyas Low-Cost y Control Regulatorio (China/Rusia)
+    python main.py --stage 5       # Etapa 5: Motor Híbrido v9 (Filtrado Colaborativo Real MovieLens 64d + Dual TF-IDF + SVD 96d + Grafo O(1))
+    python main.py --stage 6       # Etapa 6: Presupuestos USD Constantes 2024 (CPI), Sesgo Empírico IMDb/ITU y Causalidad Pre-Tratamiento
+    python main.py --stage 7       # Etapa 7: Evaluación Leave-One-Out sobre Usuarios Humanos Reales de MovieLens (Zero-Leakage)
 """
 
 import argparse

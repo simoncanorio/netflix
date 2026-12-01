@@ -1,12 +1,13 @@
-# Evaluación Cuantitativa Offline SIN CIRCULARIDAD (Zero-Leakage @ K=10)
+# Evaluación Offline sobre USUARIOS HUMANOS REALES DE MOVIELENS (Zero-Leakage @ K=10)
 
-* **Protocolo Riguroso Anti-Circularidad:** `200` sesiones orgánicas independientes sobre `19,335` títulos relevantes (`numVotes >= 5,000`), construidas tomando obras de un mismo protagonista pero **borrando al 100% el nombre de ese protagonista del historial entregado a los modelos**.
-* **Por qué elimina toda fuga de datos:** No se usó TF-IDF para construir el examen, y el actor que une el *ground-truth* está **oculto**. El modelo híbrido solo logra recuperar la película faltante gracias a la **propagación 2-Hop en el Grafo de Co-Estrellas + País + Época + Embeddings SVD**.
+* **Datos Humanos Independientes:** `400` usuarios reales del dataset público **MovieLens (GroupLens)** cruzados por `imdbId` (`tconst`) sobre `8,042` títulos candidatos.
+* **Partición Temporal Estricta Sin Fuga:** Para cada usuario humano se ocultó cronológicamente su última película calificada con $\ge 4.0$ estrellas **antes** de entrenar la factorización matricial colaborativa (`SVD 64d`), garantizando **0% de circularidad**.
 
-## Resultados Auditados (Sin Fuga de Datos)
+## Resultados Auditados sobre Logs Humanos Reales
 
 | Arquitectura Evaluada | Recall@10 (Hit Rate) | NDCG@10 (Ranking) | Diversidad Intra-Lista | Cobertura de Catálogo |
 | :--- | :---: | :---: | :---: | :---: |
-| **1. Baseline: Popularidad Global Pura** | 0.0% | 0.0 | 69.1% | 0.06% |
-| **2. Baseline: Contenido Simple (Solo Géneros)** | 0.5% | 0.0016 | 8.9% | 4.43% |
-| **3. Propuesto: Híbrido Dual TF-IDF + SVD + Grafo 2-Hop** | **3.0%** | **0.0194** | **22.9%** | **7.95%** |
+| **1. Baseline: Popularidad Global Pura** | 2.75% | 0.0163 | 71.9% | 0.16% |
+| **2. Baseline: Contenido Simple (Solo Géneros)** | 0.5% | 0.0018 | 6.5% | 12.88% |
+| **3. Intermedio: Dual TF-IDF + SVD Contenido + Grafo Actores** | 3.75% | 0.0248 | 24.2% | 19.05% |
+| **4. Propuesto v9: Híbrido Colaborativo MovieLens + NLP + Grafo** | **4.75%** | **0.026** | **37.7%** | **19.06%** |

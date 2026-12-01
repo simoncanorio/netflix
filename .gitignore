@@ -13,9 +13,10 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 
-# Raw IMDb large dumps (>100 MB GitHub file limit)
+# Raw IMDb large dumps (>100 MB GitHub file limit) & local raw MovieLens zip
 data/*.tsv.gz
 data/*.torrent
+data/movielens/
 
 # Intermediate 115MB aggregation file & fast local binary startup caches
 output/parquet/akas_aggregated.parquet

@@ -21,7 +21,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from config import DATA_DIR, PARQUET_FILES, CACHE_DIR
+from config import DATA_DIR, PARQUET_DIR, PARQUET_FILES, CACHE_DIR
 from src.paises import formatear_pais, obtener_nombre_pais
 from src.actor_graph import ActorAffinityGraph
 from src.tmdb_client import traducir_generos
@@ -55,21 +55,25 @@ class CrossBorderRecommender:
         self.syn_vectorizer: TfidfVectorizer | None = None
         self.syn_tfidf = None
         self.has_synopsis_mask: np.ndarray | None = None
-        # Alias compatible y Embeddings Latentes SVD 96d
+        # Alias compatible, Embeddings Latentes SVD 96d y Filtrado Colaborativo Real (MovieLens 64d)
         self.tfidf_matrix = None
         self.vectorizer = None
         self.svd_model: TruncatedSVD | None = None
         self.lsa_matrix: np.ndarray | None = None
+        self.cf_matrix: np.ndarray | None = None
+        self.has_cf_mask: np.ndarray | None = None
         self.actor_graph = ActorAffinityGraph(use_disk_cache=use_disk_cache)
         self._load_and_index(use_disk_cache=use_disk_cache)
 
     def _load_and_index(self, use_disk_cache: bool = True):
         cast_p = PARQUET_FILES["cast"]
         has_cast = cast_p.exists()
+        cf_p = PARQUET_DIR / "movielens_cf_embeddings.parquet"
+        has_cf = cf_p.exists()
         tmdb_cache_path = DATA_DIR / "tmdb_titles_cache.json"
 
-        sig = f"v8_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{self.min_votes}"
-        cache_file = CACHE_DIR / f"recommender_v8_{self.min_votes}.pkl"
+        sig = f"v9_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{cf_p.stat().st_mtime_ns if has_cf else 0}_{self.min_votes}"
+        cache_file = CACHE_DIR / f"recommender_v9_{self.min_votes}.pkl"
 
         if use_disk_cache and cache_file.exists():
             try:
@@ -85,9 +89,11 @@ class CrossBorderRecommender:
                     self.has_synopsis_mask = cached["has_synopsis_mask"]
                     self.svd_model = cached["svd_model"]
                     self.lsa_matrix = cached["lsa_matrix"]
+                    self.cf_matrix = cached.get("cf_matrix")
+                    self.has_cf_mask = cached.get("has_cf_mask")
                     self.tfidf_matrix = self.meta_tfidf
                     self.vectorizer = self.meta_vectorizer
-                    print(f"[Etapa 5] Motor Híbrido v8 (Dual TF-IDF Balanceado + SVD 96d + O(1)) cargado desde caché ({len(self.df):,} títulos).")
+                    print(f"[Etapa 5] Motor Híbrido v9 (Dual TF-IDF + SVD + Filtrado Colaborativo MovieLens + Grafo O(1)) cargado desde caché ({len(self.df):,} títulos).")
                     return
             except Exception:
                 pass
@@ -190,6 +196,24 @@ class CrossBorderRecommender:
         lsa_raw = self.svd_model.fit_transform(self.meta_tfidf).astype(np.float32)
         self.lsa_matrix = normalize(lsa_raw, norm="l2", axis=1)
 
+        # 4. Cargar Embeddings de Filtrado Colaborativo Real (MovieLens 64d)
+        if has_cf:
+            try:
+                cf_df = pd.read_parquet(cf_p)
+                cf_cols = [c for c in cf_df.columns if c.startswith("cf_")]
+                cf_dim = len(cf_cols)
+                self.cf_matrix = np.zeros((len(self.df), cf_dim), dtype=np.float32)
+                self.has_cf_mask = np.zeros(len(self.df), dtype=bool)
+                cf_vals = cf_df[cf_cols].values.astype(np.float32)
+                for tc, vec in zip(cf_df["tconst"].tolist(), cf_vals):
+                    r_idx = self.tconst_to_idx.get(tc)
+                    if r_idx is not None:
+                        self.cf_matrix[r_idx] = vec
+                        self.has_cf_mask[r_idx] = True
+                print(f"  -> Filtrado Colaborativo Real integrado: {int(self.has_cf_mask.sum()):,} títulos con vectores de usuarios reales MovieLens ({cf_dim}d).")
+            except Exception as e:
+                print(f"  -> Aviso cargando CF MovieLens: {e}")
+
         print(f"  -> Dual TF-IDF (Meta {self.meta_tfidf.shape[1]:,} cols 100% uniforme + Sinopsis {int(self.has_synopsis_mask.sum()):,} obras) + SVD ({n_comp}d) listos.")
 
         if use_disk_cache:
@@ -205,7 +229,9 @@ class CrossBorderRecommender:
                     "syn_tfidf": self.syn_tfidf,
                     "has_synopsis_mask": self.has_synopsis_mask,
                     "svd_model": self.svd_model,
-                    "lsa_matrix": self.lsa_matrix
+                    "lsa_matrix": self.lsa_matrix,
+                    "cf_matrix": self.cf_matrix,
+                    "has_cf_mask": self.has_cf_mask
                 }, protocol=pickle.HIGHEST_PROTOCOL))
             except Exception:
                 pass
@@ -263,6 +289,11 @@ class CrossBorderRecommender:
             )
         else:
             sim_scores = 0.70 * meta_sim + 0.30 * latent_sim
+
+        # Integrar Filtrado Colaborativo Real (MovieLens) cuando la semilla y el candidato tienen historial de usuarios
+        if self.cf_matrix is not None and self.has_cf_mask is not None and self.has_cf_mask[seed_idx]:
+            cf_sim = np.clip(self.cf_matrix @ self.cf_matrix[seed_idx], 0.0, 1.0)
+            sim_scores = np.where(self.has_cf_mask, 0.58 * sim_scores + 0.42 * cf_sim, sim_scores)
 
         if force_cross_border:
             same_country_mask = (self.df["domestic_region"] == source_country_code).values
@@ -336,6 +367,27 @@ class CrossBorderRecommender:
         else:
             sim_scores = meta_sim
 
+        # Señal de Filtrado Colaborativo Real (MovieLens) a partir de los títulos favoritos/guardados del usuario
+        cf_boost = np.zeros(len(self.df), dtype=np.float32)
+        if self.cf_matrix is not None and self.has_cf_mask is not None:
+            positive_seed_ids = list(dict.fromkeys(
+                list(user_profile.get("my_list", [])) +
+                list(user_profile.get("liked_tconsts", [])) +
+                list(interacted_tconsts)
+            ))
+            cf_seed_idxs = [
+                self.tconst_to_idx[tc] for tc in positive_seed_ids
+                if tc in self.tconst_to_idx and self.has_cf_mask[self.tconst_to_idx[tc]]
+            ]
+            if cf_seed_idxs:
+                u_cf = self.cf_matrix[cf_seed_idxs].mean(axis=0)
+                u_cf_norm = np.linalg.norm(u_cf)
+                if u_cf_norm > 1e-6:
+                    u_cf = u_cf / u_cf_norm
+                    raw_cf = np.clip(self.cf_matrix @ u_cf, 0.0, 1.0)
+                    max_cf = float(np.max(raw_cf))
+                    cf_boost = (raw_cf / max_cf) if max_cf > 1e-6 else raw_cf
+
         actor_boost = np.zeros(len(self.df), dtype=np.float32)
         if pos_actors:
             for actor_name, weight in sorted(pos_actors.items(), key=lambda x: x[1], reverse=True)[:6]:
@@ -359,13 +411,15 @@ class CrossBorderRecommender:
             interacted_mask = self.df["tconst"].isin(excluded_all).values
             sim_scores[interacted_mask] = 0.0
             actor_boost[interacted_mask] = 0.0
+            cf_boost[interacted_mask] = 0.0
 
         if only_hidden_gems:
             gem_mask = (self.df["bayesian_rating"] >= 6.8) & (self.df["numVotes"] <= 80_000)
             final_scores = (
-                0.36 * sim_scores +
-                0.40 * (self.df["bayesian_rating"].values / 10.0) +
+                0.32 * sim_scores +
+                0.36 * (self.df["bayesian_rating"].values / 10.0) +
                 0.14 * actor_boost +
+                0.08 * cf_boost +
                 0.10 * np.where(gem_mask, 0.20, 0.0) -
                 neg_penalty
             )
@@ -374,10 +428,11 @@ class CrossBorderRecommender:
             reach_factor = np.minimum(self.df["num_regiones"].values / 15.0, 1.0)
             netflix_boost = np.where(self.df["in_netflix_top10"] == 1, 0.04, 0.0)
             final_scores = (
-                0.42 * sim_scores +
-                0.31 * (self.df["bayesian_rating"].values / 10.0) +
-                0.18 * actor_boost +
-                0.05 * reach_factor +
+                0.36 * sim_scores +
+                0.26 * (self.df["bayesian_rating"].values / 10.0) +
+                0.16 * actor_boost +
+                0.14 * cf_boost +
+                0.04 * reach_factor +
                 netflix_boost -
                 neg_penalty
             )

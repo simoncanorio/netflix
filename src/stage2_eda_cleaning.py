@@ -241,6 +241,11 @@ def run_stage2():
         return
     aggregate_akas_no_explosion()
     build_master_catalog_with_bayes()
+    # Si los volcados crudos de IMDb están disponibles localmente, aplicar desambiguación lingüística/originalTitle y directores reales
+    if (DATA_DIR / "title.akas.tsv.gz").exists() and (DATA_DIR / "title.crew.tsv.gz").exists():
+        from src.rebuild_directors_countries_and_cf import rebuild_master_countries, rebuild_directors_in_movie_cast
+        rebuild_master_countries()
+        rebuild_directors_in_movie_cast()
 
 
 if __name__ == "__main__":

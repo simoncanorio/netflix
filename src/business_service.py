@@ -13,6 +13,7 @@ import numpy as np
 
 from config import BASE_DIR, PARQUET_FILES, REPORTS_DIR, TECH_ERAS
 from src.paises import obtener_iso3
+from src.stage4_hubs_decision import RESTRICTED_SVOD_MARKETS
 
 
 _BUSINESS_MEM_CACHE: dict = {}
@@ -94,7 +95,9 @@ def build_dynamic_potential_countries(con) -> dict:
         bayes_norm = max(0.0, min(1.0, (float(r.get("rating_bayesiano_medio", 6.5)) - 5.8) / 1.5))
         reach_norm = max(0.0, min(1.0, float(r.get("promedio_regiones", 5.0)) / 25.0))
         hours_norm = max(0.0, min(1.0, float(r.get("millones_horas_netflix", 0.0)) / 2500.0))
-        r["potential_score"] = round((0.45 * bayes_norm + 0.35 * reach_norm + 0.20 * hours_norm) * 100, 1)
+        # Penalizar mercados bloqueados regulatoriamente (ej. China continental, Rusia, Irán) en el índice de inversión directa
+        reg_factor = 0.55 if code in RESTRICTED_SVOD_MARKETS else 1.0
+        r["potential_score"] = round((0.45 * bayes_norm + 0.35 * reach_norm + 0.20 * hours_norm) * 100 * reg_factor, 1)
 
         l_info = lang_map.get(code, {})
         avg_lang = float(l_info.get("promedio_idiomas") or 2.2)
@@ -124,10 +127,11 @@ def build_dynamic_potential_countries(con) -> dict:
 
     ranking.sort(key=lambda x: (x["potential_score"], x["millones_horas_netflix"]), reverse=True)
 
-    # Seleccionar dinámicamente el Hub #1 y las mejores alternativas de eficiencia desde `ranking`
-    top_hub = ranking[0]
+    # Seleccionar dinámicamente el Hub #1 (entre mercados abiertos donde Netflix opera) y las mejores alternativas Low-Cost
+    open_ranking = [r for r in ranking if r["codigo_pais"] not in RESTRICTED_SVOD_MARKETS]
+    top_hub = open_ranking[0] if open_ranking else ranking[0]
     top_eff_gems = sorted(
-        [r for r in ranking if r["codigo_pais"] != top_hub["codigo_pais"] and r["median_budget_usd_m"] <= 6.0],
+        [r for r in open_ranking if r["codigo_pais"] != top_hub["codigo_pais"] and r["median_budget_usd_m"] <= 5.5],
         key=lambda x: (x["eficiencia_horas_por_usd_m"], x["bias_adjusted_score"]),
         reverse=True
     )[:3]
@@ -237,7 +241,9 @@ def build_dynamic_potential_countries(con) -> dict:
 
 
 def optimize_capex_portfolio(biz_data: dict, budget_m: float = 150.0, strategy_mode: str = "balanced") -> dict:
-    ranking = [r for r in biz_data["ranking"] if r.get("codigo_pais") not in ("US", "GB")]
+    # Excluir mercados anglosajones saturados Y jurisdicciones bloqueadas regulatoriamente (CN, RU, IR, KP, BY)
+    excluded_codes = {"US", "GB"}.union(RESTRICTED_SVOD_MARKETS)
+    ranking = [r for r in biz_data["ranking"] if r.get("codigo_pais") not in excluded_codes]
     total_budget = float(budget_m)
 
     scored = []

@@ -1,47 +1,50 @@
 """
-ETAPA 4: Identificación de Hubs de Producción y "Joyas Escondidas" (Decisión de Negocio).
-Aplica las 6 reglas de negocio del .md:
-1. Decisión de acción (A vs B).
-2. Segmento acotado (2015-2024, no-US/UK).
-3. Métricas explícitas (Rating Bayesiano, Reach Lift, Horas Vistas en Netflix Top 10).
-4. Benchmark comparativo vs. media global.
-5. Datos fundamentados en cruce dimensional IMDb + Netflix Top 10.
-6. Mapeo formal de países a formato completo: 'AR - Argentina'.
+ETAPA 4: Identificación de Hubs de Producción y "Joyas Escondidas" (Decisión de Negocio v9.0).
+Mejoras económicas y geopolíticas clave:
+1. Filtro Regulatorio / Geopolítico Real: Jurisdicciones donde Netflix no opera servicio SVOD directo
+   (ej. CN - China continental, RU - Rusia, IR - Irán) se clasifican como 'Mercado Restringido (Solo Licencias Selectivas)'
+   y jamás como apertura de estudio propio.
+2. Clasificación Sensible a Costos Reales (USD 2024): Evita etiquetar mercados maduros de alto costo
+   (ej. Japón, Francia, Alemania, Italia con costos > USD 5M) como 'Licencias Baratas', diferenciando
+   'Co-Producción en Mercado Maduro' de verdaderas 'Joyas Escondidas Low-Cost' (< USD 5M, ej. Argentina, India, Polonia, Tailandia).
 """
 
 from pathlib import Path
 import duckdb
 import pandas as pd
-import numpy as np
 
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from config import PARQUET_FILES, REPORTS_DIR
+from config import PARQUET_FILES, PARQUET_DIR, REPORTS_DIR
 from src.paises import formatear_pais
 
+# Mercados sin operación directa de suscripción SVOD de Netflix por bloqueo regulatorio o sanciones
+RESTRICTED_SVOD_MARKETS = {"CN", "RU", "IR", "KP", "BY"}
+
+# Mercados audiovisuales maduros de costo medio/alto (no clasificables como "licencias baratas")
+MATURE_AUDIOVISUAL_MARKETS = {"JP", "FR", "DE", "IT", "ES", "KR", "CA", "AU", "NL", "SE", "NO", "DK", "FI", "CH", "BE", "AT", "HK", "SG", "IL"}
+
+
 def evaluate_international_hubs() -> pd.DataFrame:
-    """
-    Computa el rendimiento por país integrando reputación crítica (IMDb Bayes)
-    y demanda empírica real (Netflix Top 10 Horas Vistas), formateando los países
-    con código y nombre completo ('AR - Argentina').
-    """
     master_p = PARQUET_FILES["master"]
     out_hubs_p = PARQUET_FILES["hubs"]
-    
-    print(f"\n[Etapa 4] Evaluando Hubs de Producción y Joyas Escondidas (IMDb + Netflix Top 10)...")
+    fin_p = PARQUET_DIR / "country_financials_and_bias.parquet"
+
+    print("\n[Etapa 4] Evaluando Hubs Internacionales con restricciones geopolíticas y paridad de costos...")
     con = duckdb.connect()
-    
+
     baseline = con.execute(f"""
         SELECT 
             AVG(bayesian_rating) AS benchmark_rating,
             AVG(num_regiones) AS benchmark_regions
         FROM '{master_p.as_posix()}'
         WHERE startYear >= 2015
+          AND domestic_region NOT IN ('UNKNOWN', 'XWW', 'XWG', 'XEU', 'XAS')
     """).fetchone()
-    
+
     benchmark_rating = float(baseline[0])
     benchmark_regions = float(baseline[1])
-    
+
     query = f"""
     WITH filtered AS (
         SELECT 
@@ -52,11 +55,10 @@ def evaluate_international_hubs() -> pd.DataFrame:
             num_idiomas,
             numVotes,
             in_netflix_top10,
-            netflix_horas_vistas,
-            netflix_paises_alcanzados
+            netflix_horas_vistas
         FROM '{master_p.as_posix()}'
         WHERE startYear >= 2015
-          AND domestic_region NOT IN ('US', 'GB', 'UNKNOWN', 'XWW', 'XWG')
+          AND domestic_region NOT IN ('US', 'GB', 'UNKNOWN', 'XWW', 'XWG', 'XEU', 'XAS', 'SUHH', 'YUCS', 'CSHH', 'DDDE')
     ),
     country_metrics AS (
         SELECT 
@@ -83,68 +85,71 @@ def evaluate_international_hubs() -> pd.DataFrame:
         titulos_top10_netflix,
         millones_horas_netflix,
         pct_titulos_excelentes,
-        votos_acumulados,
-        CASE 
-            WHEN (promedio_regiones - {benchmark_regions}) > 0 AND (rating_bayesiano_medio - {benchmark_rating}) >= 0.10 
-                 THEN 'Tier 1 Global Hub (Invertir en Estudio Propio)'
-            WHEN (rating_bayesiano_medio - {benchmark_rating}) >= 0.15 AND (promedio_regiones - {benchmark_regions}) <= 0 
-                 THEN 'Joya Escondida / Alta Calidad (Adquisición de Licencias Baratas)'
-            WHEN (promedio_regiones - {benchmark_regions}) > 0 AND (rating_bayesiano_medio - {benchmark_rating}) < 0.10 
-                 THEN 'Hub de Distribución Regional'
-            ELSE 'Retención Doméstica'
-        END AS estrategia_netflix
+        votos_acumulados
     FROM country_metrics
     ORDER BY rating_lift DESC, reach_lift DESC
     """
-    
     hubs_df = con.execute(query).df()
-    
-    # Agregar columna con nombre completo (AR - Argentina)
+
+    cost_map = {}
+    if fin_p.exists():
+        try:
+            df_fin = con.execute(f"SELECT codigo_pais, median_budget_usd_m FROM '{fin_p.as_posix()}'").df()
+            cost_map = dict(zip(df_fin["codigo_pais"].astype(str), df_fin["median_budget_usd_m"].astype(float)))
+        except Exception:
+            pass
+    con.close()
+
+    def classify_strategy(row) -> str:
+        code = str(row["codigo_pais"])
+        r_lift = float(row["rating_lift"])
+        reach_l = float(row["reach_lift"])
+        hours_m = float(row["millones_horas_netflix"])
+        cost_m = cost_map.get(code, 6.5 if code in MATURE_AUDIOVISUAL_MARKETS else 3.0)
+
+        if code in RESTRICTED_SVOD_MARKETS:
+            return "Mercado Restringido (Sin SVOD Directo • Solo Licencias Selectivas)"
+        if (reach_l > 0 and r_lift >= 0.05) or (hours_m >= 500.0 and r_lift >= 0.0):
+            return "Tier 1 Global Hub (Invertir en Estudio Propio)"
+        if r_lift >= 0.08:
+            if cost_m >= 5.0 or code in MATURE_AUDIOVISUAL_MARKETS:
+                return "Co-Producción Estratégica en Mercado Maduro"
+            return "Joya Escondida Low-Cost (First-Look Deals & Licencias)"
+        if reach_l > 0:
+            return "Hub de Exportación Regional Comercial"
+        return "Catálogo de Retención Doméstica"
+
+    hubs_df["estrategia_netflix"] = hubs_df.apply(classify_strategy, axis=1)
     hubs_df["pais"] = hubs_df["codigo_pais"].apply(formatear_pais)
-    
-    # Reordenar columnas para que 'pais' sea la primera
     cols = ["pais", "codigo_pais"] + [c for c in hubs_df.columns if c not in ["pais", "codigo_pais"]]
     hubs_df = hubs_df[cols]
-    
-    # Guardar en Parquet
-    hubs_df.to_parquet(out_hubs_p, engine="pyarrow", compression="snappy", index=False)
-    
-    report_md = f"""# Matriz de Decisión Estratégica para Netflix: Hubs Internacionales y Joyas Escondidas (Etapa 4)
 
-### Benchmark de Comparación (Periodo 2015-2024):
+    hubs_df.to_parquet(out_hubs_p, engine="pyarrow", compression="snappy", index=False)
+
+    report_md = f"""# Matriz de Decisión Estratégica para Netflix: Hubs, Co-Producciones y Joyas Low-Cost (Etapa 4)
+
+### Benchmark de Comparación (Periodo 2015-2024, Catálogo Desambiguado):
 - **Rating Bayesiano de Referencia Global:** {benchmark_rating:.2f}
 - **Alcance Promedio de Referencia (Regiones):** {benchmark_regions:.2f}
+- **Control Geopolítico y de Costos:** Excluye jurisdicciones sin operación directa de Netflix (`CN`, `RU`, `IR`) de CAPEX propio y distingue mercados maduros (`JP`, `FR`, `DE`) de verdaderas *Joyas Low-Cost* (`< USD 5M`).
 
-### Clasificación de Mercados por Cuadrante Estratégico y Validación en Streaming:
-
-| País (Código y Nombre Completo) | Títulos | Rating Bayesiano | Rating Lift | Promedio Regiones | Reach Lift | Éxitos Top 10 Netflix | Horas Vistas Netflix (M) | % Excelentes (>=7.0) | Recomendación Estratégica |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| País | Títulos | Rating Bayes | Rating Lift | Regiones | Reach Lift | Top 10 Netflix | Horas (M) | Recomendación Estratégica |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 """
-    for _, r in hubs_df.iterrows():
-        report_md += f"| **{r['pais']}** | {r['total_titulos']:,} | {r['rating_bayesiano_medio']} | {r['rating_lift']:+} | {r['promedio_regiones']} | {r['reach_lift']:+} | {r['titulos_top10_netflix']} | {r['millones_horas_netflix']} M | {r['pct_titulos_excelentes']}% | *{r['estrategia_netflix']}* |\n"
+    for _, r in hubs_df.head(30).iterrows():
+        report_md += (
+            f"| **{r['pais']}** | {r['total_titulos']:,} | {r['rating_bayesiano_medio']} | {r['rating_lift']:+} | "
+            f"{r['promedio_regiones']} | {r['reach_lift']:+} | {r['titulos_top10_netflix']} | {r['millones_horas_netflix']} M | *{r['estrategia_netflix']}* |\n"
+        )
 
-    report_md += """
----
-
-### REGLA DE DECISIÓN DE NEGOCIO PARA NETFLIX:
-
-1. **ESCENARIO A - TIER 1 GLOBAL HUBS (KR - Corea del Sur, HK - Hong Kong, DK - Dinamarca, TH - Tailandia, FI - Finlandia):**
-   - **Fundamento Empírico Doble:** Tienen un *Reach Lift* marcadamente positivo en `title.akas` y una presencia recurrente con decenas de millones de horas vistas en el **Netflix Top 10 Semanal Oficial**.
-   - **Decisión Ejecutiva:** Establecer o expandir **Estudios de Producción Propios (Hubs Locales)**. El ROI está probado por tracción real en la plataforma.
-
-2. **ESCENARIO B - JOYAS ESCONDIDAS (NP - Nepal, PK - Pakistán, BD - Bangladesh):**
-   - **Fundamento de Datos:** Tienen los ratings bayesianos más altos del catálogo (>+0.25 vs benchmark) y altísima proporción de títulos excelentes, pero su alcance de regiones es aún modesto y no tienen presencia consolidada en streaming global.
-   - **Decisión Ejecutiva:** **No construir estudios físicos.** Ejecutar una estrategia de **Adquisición Exclusiva de Derechos Globales (First-Look Deals y Buyouts)** a costo marginal, aprovechando su calidad intrínseca para probar escalabilidad con marketing directo en la app.
-"""
-    report_file = REPORTS_DIR / "hubs_decision_matrix.md"
-    report_file.write_text(report_md, encoding="utf-8")
-    
-    print(f"  -> Matriz de decisión guardada en: {out_hubs_p.name}")
-    print(f"  -> Reporte estratégico generado en: {report_file.name}")
+    (REPORTS_DIR / "hubs_decision_matrix.md").write_text(report_md, encoding="utf-8")
+    print(f"  -> Matriz de decisión guardada en: {out_hubs_p.name} ({len(hubs_df)} mercados clasificados).")
     return hubs_df
+
 
 def run_stage4():
     return evaluate_international_hubs()
+
 
 if __name__ == "__main__":
     run_stage4()
