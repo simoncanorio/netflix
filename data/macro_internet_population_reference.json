@@ -1,0 +1,34 @@
+{
+  "metadata": {
+    "description": "Tabla macroeconómica de referencia para deflactar presupuestos a USD constantes 2024 (US BLS CPI-U) y calcular empíricamente la tasa de votos IMDb por millón de usuarios conectados a internet (ITU / Banco Mundial 2023).",
+    "sources": [
+      "US Bureau of Labor Statistics (CPI-U Annual Averages 1970-2024, base 2024 = 1.00)",
+      "World Bank / ITU Individuals Using the Internet & MPA/EAO Theatrical Production Cost Reports"
+    ]
+  },
+  "cpi_to_2024_usd": {
+    "1970": 8.08, "1975": 5.83, "1980": 3.81, "1985": 2.91, "1990": 2.40,
+    "1995": 2.06, "2000": 1.82, "2005": 1.60, "2010": 1.44, "2012": 1.37,
+    "2014": 1.33, "2015": 1.32, "2016": 1.31, "2017": 1.28, "2018": 1.25,
+    "2019": 1.23, "2020": 1.21, "2021": 1.16, "2022": 1.07, "2023": 1.03, "2024": 1.00
+  },
+  "internet_users_millions_2023": {
+    "US": 311.0, "GB": 65.5, "CA": 36.8, "AU": 25.2, "NZ": 5.0, "IE": 4.9,
+    "DK": 5.8, "SE": 10.1, "NO": 5.4, "FI": 5.3, "IS": 0.38, "NL": 17.2,
+    "DE": 77.5, "CH": 8.5, "AT": 8.4, "BE": 10.9, "FR": 60.8, "ES": 45.1,
+    "IT": 51.5, "PT": 8.9, "PL": 33.2, "CZ": 9.6, "HU": 8.7, "GR": 8.6,
+    "RO": 16.9, "RS": 5.8, "HR": 3.3, "IL": 8.4, "TR": 71.4, "RU": 129.8, "UA": 30.5,
+    "AR": 40.6, "UY": 3.1, "CL": 17.9, "MX": 100.6, "BR": 181.8, "CO": 39.3, "PE": 25.5,
+    "KR": 50.3, "JP": 104.9, "HK": 7.1, "TW": 21.7, "SG": 5.6,
+    "IN": 759.0, "PK": 87.3, "BD": 77.0, "NP": 15.8, "LK": 11.5, "IR": 69.8,
+    "TH": 61.2, "ID": 185.3, "PH": 86.9, "MY": 33.0, "VN": 78.4, "CN": 1079.0,
+    "ZA": 45.3, "EG": 80.7, "MA": 33.9, "NG": 103.0, "KE": 22.7
+  },
+  "eao_mpa_feature_film_cost_benchmark_usd2024_m": {
+    "US": 22.0, "GB": 12.8, "CA": 9.8, "AU": 9.2, "FR": 7.4, "DE": 7.6, "ES": 5.1, "IT": 5.6,
+    "KR": 7.1, "JP": 6.2, "CN": 9.0, "HK": 6.6, "IN": 4.3, "DK": 4.5, "SE": 4.6, "NO": 4.9,
+    "FI": 3.7, "PL": 3.3, "CZ": 3.2, "TR": 3.0, "AR": 2.9, "MX": 3.6, "BR": 3.7, "CO": 2.7,
+    "CL": 2.6, "TH": 2.5, "ID": 2.3, "PH": 2.0, "NG": 1.6, "EG": 2.2, "ZA": 3.1, "RS": 2.0,
+    "NP": 1.5, "PK": 1.8, "BD": 1.6
+  }
+}

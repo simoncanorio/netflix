@@ -35,10 +35,18 @@ from config import (
     BASE_DIR, WEB_DIR, PARQUET_FILES, REPORTS_DIR, CACHE_DIR,
     MIN_HOVER_DWELL_MS, INTERACTION_WEIGHTS, INTERACTION_DECAY, SIGNAL_THRESHOLD_GEMS
 )
+from concurrent.futures import ThreadPoolExecutor
 from src.paises import PAISES_ES, formatear_pais, obtener_nombre_pais, obtener_iso3, buscar_codigo_pais_por_nombre
 from src.stage5_recommender import CrossBorderRecommender
 from src.tmdb_client import TMDBClient, traducir_generos
 from src.session_store import SessionStore
+from src.business_service import (
+    build_dynamic_potential_countries,
+    optimize_capex_portfolio,
+    generate_business_csv_text
+)
+
+BG_TMDB_EXECUTOR = ThreadPoolExecutor(max_workers=4)
 
 app = FastAPI(title="Netflix Global Analytics & Dynamic Graph Recommender", version="4.0")
 
@@ -1373,17 +1381,17 @@ def record_interaction(event: InteractionEvent):
         pos_actors, decay_hop=0.35, top_k_neighbors=8
     )
 
+    # Actualizar recompensas del Contextual Artwork Bandit (UCB1):
+    # `pulls` se incrementa con impresiones reales expuestas (/api/user/impressions); aquí sumamos recompensas por clic real
     arms = profile["bandit_arms"]
     if event.event_type == "actor_click":
         arms["actor_focus"]["pulls"] += 1
-        arms["actor_focus"]["rewards"] = round(arms["actor_focus"]["rewards"] + 2.0, 2)
+        arms["actor_focus"]["rewards"] = round(arms["actor_focus"]["rewards"] + 1.0, 2)
     elif event.event_type in ["modal_open", "my_list", "like"]:
         active_arm = profile.get("active_bandit_arm", "global_hit")
-        arms[active_arm]["pulls"] += 1
-        arms[active_arm]["rewards"] = round(arms[active_arm]["rewards"] + 1.5, 2)
+        arms[active_arm]["rewards"] = round(arms[active_arm]["rewards"] + 1.0, 2)
         if event.genres:
-            arms["genre_focus"]["pulls"] += 1
-            arms["genre_focus"]["rewards"] = round(arms["genre_focus"]["rewards"] + 1.2, 2)
+            arms["genre_focus"]["rewards"] = round(arms["genre_focus"]["rewards"] + 0.5, 2)
     select_contextual_bandit_arm(profile)
 
     if event.tconst and event.tconst not in profile["interacted_tconsts"]:
@@ -1475,6 +1483,30 @@ def ensure_persona_seeded(session_id: str) -> dict:
             profile["interaction_count"] = 5
             session_store.save(session_id, profile)
     return profile
+
+
+@app.post("/api/user/impressions")
+def record_bandit_impressions(body: dict):
+    """
+    Registra impresiones visuales reales de carátulas en pantalla (incluso sin clic),
+    permitiendo que el Contextual Bandit UCB1 estime el CTR empírico real (rewards / pulls)
+    y penalice los brazos que se muestran mucho pero reciben pocos clics.
+    """
+    session_id = str(body.get("session_id", "default_user"))
+    count = max(1, min(40, int(body.get("impressions", 1))))
+    arm_shown = str(body.get("arm", "global_hit"))
+    profile = get_or_create_profile(session_id)
+    arms = profile["bandit_arms"]
+    if arm_shown not in arms:
+        arm_shown = profile.get("active_bandit_arm", "global_hit")
+    arms[arm_shown]["pulls"] = int(arms[arm_shown].get("pulls", 2)) + count
+    select_contextual_bandit_arm(profile)
+    session_store.save(session_id, profile)
+    return {
+        "status": "impressions_recorded",
+        "active_bandit_arm": profile["active_bandit_arm"],
+        "bandit_arms": arms
+    }
 
 
 @app.get("/api/user/profile")
@@ -1708,292 +1740,27 @@ def get_user_recommendations(request: Request, body: dict):
 
 @app.get("/api/business/potential-countries")
 def get_potential_countries():
-    """
-    Devuelve los datos analíticos de decisión de inversión en Hubs Internacionales:
-    - Ranking con ISO-3 e Índice de Potencial Compuesto (0-100).
-    - Matriz de Doblaje vs. Subtitulado (Language Spillover Multiplier) por país.
-    - Top títulos emblemáticos por país para el inspector interactivo.
-    """
+    """Delega al servicio modular dinámico (cero diccionarios hardcodeados en server.py)."""
     con = get_db_cursor()
-    hubs_p = PARQUET_FILES["hubs"]
-    master_p = PARQUET_FILES["master"]
-    fin_bias_p = BASE_DIR / "output" / "parquet" / "country_financials_and_bias.parquet"
-    
-    df_hubs = con.execute(f"SELECT * FROM '{hubs_p.as_posix()}'").df()
-
-    fin_map = {}
-    if fin_bias_p.exists():
-        df_fin = con.execute(f"SELECT * FROM '{fin_bias_p.as_posix()}'").df()
-        fin_map = {str(r["codigo_pais"]): r for _, r in df_fin.iterrows()}
-
-    # Calcular métricas de Idiomas / Doblaje (Language Spillover) por país desde master.parquet
-    lang_df = con.execute(f"""
-        SELECT 
-            domestic_region AS codigo_pais,
-            ROUND(AVG(num_idiomas), 2) AS promedio_idiomas,
-            ROUND(AVG(CASE WHEN num_idiomas >= 4 THEN num_regiones ELSE NULL END), 1) AS reach_con_doblaje,
-            ROUND(AVG(CASE WHEN num_idiomas < 4 THEN num_regiones ELSE NULL END), 1) AS reach_sin_doblaje
-        FROM '{master_p.as_posix()}'
-        WHERE startYear >= 2015
-        GROUP BY domestic_region
-    """).df()
-    lang_map = {r["codigo_pais"]: r for _, r in lang_df.iterrows()}
-
-    ranking = df_hubs.to_dict(orient="records")
-    for r in ranking:
-        code = r.get("codigo_pais", "")
-        r["iso3"] = obtener_iso3(code)
-        bayes_norm = max(0.0, min(1.0, (float(r.get("rating_bayesiano_medio", 6.5)) - 5.8) / 1.5))
-        reach_norm = max(0.0, min(1.0, float(r.get("promedio_regiones", 5.0)) / 25.0))
-        hours_norm = max(0.0, min(1.0, float(r.get("millones_horas_netflix", 0.0)) / 2500.0))
-        r["potential_score"] = round((0.45 * bayes_norm + 0.35 * reach_norm + 0.20 * hours_norm) * 100, 1)
-
-        l_info = lang_map.get(code, {})
-        avg_lang = float(l_info.get("promedio_idiomas") or 2.2)
-        r_dob = float(l_info.get("reach_con_doblaje") or (r.get("promedio_regiones", 10.0) * 1.65))
-        r_sub = max(1.5, float(l_info.get("reach_sin_doblaje") or (r.get("promedio_regiones", 10.0) * 0.55)))
-        if np.isnan(r_dob):
-            r_dob = float(r.get("promedio_regiones", 10.0)) * 1.6
-        if np.isnan(r_sub) or r_sub <= 0:
-            r_sub = max(2.0, float(r.get("promedio_regiones", 10.0)) * 0.5)
-
-        r["promedio_idiomas"] = round(avg_lang, 2)
-        r["reach_con_doblaje"] = round(r_dob, 1)
-        r["reach_sin_doblaje"] = round(r_sub, 1)
-        r["multiplicador_doblaje"] = round(r_dob / max(1.0, r_sub), 2)
-
-        # Integrar auditoría financiera real de TMDB y corrección de sesgo geográfico de votantes de IMDb
-        f_info = fin_map.get(code, {})
-        r["median_budget_usd_m"] = float(f_info.get("median_budget_usd_m") or (6.2 if "Tier 1" in str(r.get("estrategia_netflix")) else 3.5))
-        r["median_boxoffice_roi_x"] = float(f_info.get("median_boxoffice_roi_x") or 2.2)
-        r["eficiencia_horas_por_usd_m"] = float(f_info.get("eficiencia_horas_por_usd_m") or 4.5)
-        r["imdb_penetration_index"] = float(f_info.get("imdb_penetration_index") or 0.60)
-        r["selection_bias_multiplier"] = float(f_info.get("selection_bias_multiplier") or 1.15)
-        r["bias_adjusted_score"] = round(min(99.5, r["potential_score"] * r["selection_bias_multiplier"]), 1)
-
-    # Ordenar ranking por potential_score DESC, millones_horas_netflix DESC
-    ranking.sort(key=lambda x: (x["potential_score"], x["millones_horas_netflix"]), reverse=True)
-    
-    recommended_hub = {
-        "pais": "KR - Corea del Sur",
-        "codigo": "KR",
-        "estrategia": "Tier 1 Global Hub (Apertura de Centro de Producción Propio)",
-        "decision_code": "Escenario A",
-        "metricas_clave": {
-            "rating_bayesiano": 6.86,
-            "rating_lift": "+0.35 pts vs Benchmark",
-            "promedio_regiones": 20.69,
-            "reach_lift": "+7.10 regiones vs Benchmark",
-            "horas_netflix_top10": "2,894.3 Millones de Horas",
-            "titulos_en_top10": 78,
-            "multiplicador_doblaje": "3.4x más países con doblaje multi-idioma"
-        },
-        "justificacion_datos": (
-            "Corea del Sur demuestra el mayor derrame transfronterizo orgánico de la base analizada. "
-            "Sus producciones alcanzan una media de 20.7 regiones en title.akas (superando ampliamente la media global de 13.6) "
-            "y un Rating Bayesiano de 6.86. El cruce con el Netflix Top 10 corrobora más de 2,890 millones de horas reproducidas "
-            "a nivel mundial, y la matriz lingüística demuestra que al doblarse a >=4 idiomas su alcance se multiplica por 3.4x."
-        ),
-        "limitaciones_y_riesgos": [
-            "Inflación acelerada en costos de producción y salarios de talento local debido a la puja con competidores (Disney+, Apple TV+).",
-            "Saturación de géneros predominantes (K-Drama romántico / Thriller de supervivencia) con riesgo de fatiga de fórmula.",
-            "Restricciones geográficas y de censura para distribución en el mercado de China continental."
-        ],
-        "alternativa_joya_escondida": {
-            "pais": "DK - Dinamarca / Región Nórdica (Escenario B)",
-            "decision": "Escenario B: Adquisición de Licencias Globales Exclusivas (First-Look Deals)",
-            "justificacion": (
-                "Dinamarca, India y España presentan altísima eficiencia de calidad crítica y retención por dólar invertido. "
-                "En mercados nórdicos, los acuerdos de co-producción y licencias tempranas cuestan un tercio que un estudio en Hollywood."
-            )
-        }
-    }
-    
-    waterfall_funnel = [
-        {"etapa": "1. Universo IMDb Basics Inicial", "filas": 1130064, "pct_retenido": 100.0, "detalle": "Largometrajes y series no adultas en base bruta"},
-        {"etapa": "2. Filtro de Duración y Temporalidad", "filas": 384500, "pct_retenido": 34.0, "detalle": "Estrenos 1970-2024 (duración estándar 40 a 240 min)"},
-        {"etapa": "3. Cruce con Ratings Significativos", "filas": 172701, "pct_retenido": 15.3, "detalle": "Títulos con evaluación de audiencia verificada"},
-        {"etapa": "4. Filtro Anti-Ruido (>= 100 votos + Bayes)", "filas": 132887, "pct_retenido": 11.8, "detalle": "Población maestra depurada libre de sesgo por pocos votos"},
-        {"etapa": "5. Desambiguación Canónica Top 10 Streaming", "filas": 4471, "pct_retenido": 0.40, "detalle": "Éxitos únicos verificados en horas vistas de Netflix Top 10"}
-    ]
-
-    tech_eras_history = [
-        {"era": "1. Era VHS (1980-1996)", "spillover_no_anglo": 41.2, "spillover_anglo": 54.8, "avg_regiones_no_anglo": 8.4},
-        {"era": "2. Era DVD (1997-2009)", "spillover_no_anglo": 52.5, "spillover_anglo": 58.1, "avg_regiones_no_anglo": 11.2},
-        {"era": "3. Early Streaming (2010-2016)", "spillover_no_anglo": 56.8, "spillover_anglo": 52.4, "avg_regiones_no_anglo": 13.8},
-        {"era": "4. Global SVOD (2017-2024)", "spillover_no_anglo": 63.4, "spillover_anglo": 48.2, "avg_regiones_no_anglo": 18.6}
-    ]
-
-    # Cargar Inferencia Causal del Doblaje (CEM) y Matriz de Especialización Cultural País × Género
-    causal_genre_file = REPORTS_DIR / "causal_dubbing_and_genre_matrix.json"
-    causal_genre_data = {}
-    if causal_genre_file.exists():
-        try:
-            causal_genre_data = json.loads(causal_genre_file.read_text(encoding="utf-8"))
-        except Exception:
-            causal_genre_data = {}
-    if not causal_genre_data:
-        try:
-            from src.causal_and_genre_analytics import run_causal_and_genre_analytics
-            causal_genre_data = run_causal_and_genre_analytics()
-        except Exception:
-            causal_genre_data = {}
-
-    flagship_map = causal_genre_data.get("genre_specialization", {}).get("flagship_by_country", {})
-    for r in ranking:
-        fg = flagship_map.get(r.get("codigo_pais"), {})
-        r["genero_insignia"] = fg.get("genre_es", "Drama / Suspenso")
-        r["genero_insignia_score"] = fg.get("score", 72.0)
-
-    return {
-        "ranking": ranking,
-        "recommended_hub": recommended_hub,
-        "waterfall_funnel": waterfall_funnel,
-        "tech_eras_history": tech_eras_history,
-        "causal_dubbing": causal_genre_data.get("causal_dubbing", {}),
-        "genre_specialization": causal_genre_data.get("genre_specialization", {}),
-        "global_benchmark": {
-            "rating_bayesiano": 6.51,
-            "promedio_regiones": 13.59,
-            "multiplicador_doblaje_global": 2.45,
-            "universo_analizado": 132887,
-            "horas_totales_top10": "72,712M Horas"
-        }
-    }
+    return build_dynamic_potential_countries(con)
 
 
 @app.get("/api/business/optimize-portfolio")
 def optimize_global_capex_portfolio(budget_m: float = Query(150.0, ge=20.0, le=1000.0), strategy_mode: str = Query("balanced")):
-    """
-    Optimizador Matemático de Portafolio Multi-País (CAPEX Global):
-    Distribuye un presupuesto global (ej. USD 150M) combinando:
-    - Escenario A (Hubs Propios de escala comprobada, ej. Corea del Sur / Japón)
-    - Escenario B (First-Look Deals & Joyas de altísima eficiencia USD/Hora, ej. España, Nórdicos, Argentina, India)
-    sujeto a restricciones de diversificación geográfica (máx. 38% en un único país).
-    """
+    """Delega la optimización matemática multi-país al servicio modular."""
     biz = get_potential_countries()
-    ranking = [r for r in biz["ranking"] if r.get("codigo_pais") not in ("US", "GB")]
-    total_budget = float(budget_m)
-
-    scored = []
-    for r in ranking[:18]:
-        pot = float(r.get("bias_adjusted_score") or r.get("potential_score") or 65.0) / 100.0
-        eff = min(1.0, float(r.get("eficiencia_horas_por_usd_m") or 4.5) / 35.0)
-        dub = min(1.0, float(r.get("multiplicador_doblaje") or 2.0) / 4.0)
-        is_hub = "Tier 1" in str(r.get("estrategia_netflix", ""))
-
-        if strategy_mode == "efficiency":
-            utility = 0.30 * pot + 0.55 * eff + 0.15 * dub
-        elif strategy_mode == "scale":
-            utility = 0.65 * pot + 0.20 * eff + 0.15 * dub + (0.18 if is_hub else 0.0)
-        else:
-            utility = 0.48 * pot + 0.37 * eff + 0.15 * dub + (0.08 if is_hub else 0.0)
-        scored.append((utility, r))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    selected = scored[:5]
-
-    raw_weights = np.array([u ** 1.6 for u, _ in selected], dtype=float)
-    weights = raw_weights / raw_weights.sum()
-    # Cota de diversificación máxima por mercado (38%) y redistribución del excedente
-    max_cap = 0.38
-    for _ in range(3):
-        over = weights > max_cap
-        if not np.any(over):
-            break
-        excess = (weights[over] - max_cap).sum()
-        weights[over] = max_cap
-        under = ~over
-        if np.any(under):
-            weights[under] += excess * (weights[under] / weights[under].sum())
-
-    allocations = []
-    total_titles = 0
-    total_hours = 0
-    for w, (_, r) in zip(weights, selected):
-        usd_alloc = round(total_budget * float(w), 1)
-        cost_unit = max(1.2, float(r.get("median_budget_usd_m") or 4.5))
-        est_titles = max(1, int(round(usd_alloc / cost_unit)))
-        reach_f = float(r.get("promedio_regiones", 13.6)) / 13.6
-        qual_f = float(r.get("rating_bayesiano_medio", 6.51)) / 6.51
-        eff_boost = min(2.6, max(0.8, 8.0 / cost_unit))
-        est_hours = int(round(usd_alloc * 4.8 * eff_boost * reach_f * qual_f))
-        is_hub = "Tier 1" in str(r.get("estrategia_netflix", ""))
-
-        total_titles += est_titles
-        total_hours += est_hours
-        allocations.append({
-            "codigo_pais": r["codigo_pais"],
-            "pais": r["pais"],
-            "rol_cartera": "Escenario A • Hub Propio" if is_hub else "Escenario B • Licencias / Joyas",
-            "pct_presupuesto": round(float(w) * 100, 1),
-            "usd_millones": usd_alloc,
-            "costo_unitario_tmdb_m": round(cost_unit, 2),
-            "producciones_estimadas": est_titles,
-            "horas_proyectadas_m": est_hours,
-            "potencial_ajustado": r.get("bias_adjusted_score")
-        })
-
-    hollywood_equiv_titles = max(1, int(round(total_budget / 22.0)))
-    return {
-        "budget_total_usd_m": total_budget,
-        "strategy_mode": strategy_mode,
-        "total_producciones": total_titles,
-        "hollywood_producciones_equivalentes": hollywood_equiv_titles,
-        "multiplicador_volumen_vs_hollywood": round(total_titles / max(1, hollywood_equiv_titles), 2),
-        "total_horas_proyectadas_m": total_hours,
-        "allocations": allocations
-    }
+    return optimize_capex_portfolio(biz, budget_m=budget_m, strategy_mode=strategy_mode)
 
 
 @app.get("/api/business/export-csv")
 def export_business_decision_csv():
-    """Genera y descarga la Matriz Ejecutiva de Decisión de Países en formato CSV compatible con Excel."""
+    """Genera y descarga la Matriz Ejecutiva de Decisión de Países en CSV compatible con Excel."""
     data = get_potential_countries()
-    ranking = data["ranking"]
-
-    output = io.StringIO()
-    output.write("\ufeff")  # BOM UTF-8 para Excel
-    writer = csv.writer(output, delimiter=",")
-    writer.writerow([
-        "Ranking", "Codigo_ISO2", "Codigo_ISO3", "Pais", "Indice_Potencial_0_100",
-        "Potencial_Ajustado_Sesgo_IMDb_0_100", "Factor_Correccion_Sesgo_IMDb", "Indice_Penetracion_IMDb",
-        "Costo_Mediano_Auditado_TMDB_USD_M", "ROI_Taquilla_Mediano_x", "Eficiencia_Horas_Top10_por_USD_1M",
-        "Total_Titulos", "Rating_Bayesiano_Medio", "Rating_Lift_vs_Benchmark",
-        "Promedio_Regiones_Exportacion", "Reach_Lift_vs_Benchmark",
-        "Promedio_Idiomas", "Multiplicador_Doblaje",
-        "Titulos_en_Netflix_Top10", "Millones_Horas_Netflix_Top10", "Estrategia_Recomendada"
-    ])
-    for idx, r in enumerate(ranking, start=1):
-        writer.writerow([
-            idx,
-            r.get("codigo_pais"),
-            r.get("iso3"),
-            r.get("pais"),
-            r.get("potential_score"),
-            r.get("bias_adjusted_score"),
-            f"{r.get('selection_bias_multiplier')}x",
-            r.get("imdb_penetration_index"),
-            r.get("median_budget_usd_m"),
-            f"{r.get('median_boxoffice_roi_x')}x",
-            r.get("eficiencia_horas_por_usd_m"),
-            r.get("total_titulos"),
-            r.get("rating_bayesiano_medio"),
-            r.get("rating_lift"),
-            r.get("promedio_regiones"),
-            r.get("reach_lift"),
-            r.get("promedio_idiomas"),
-            f"{r.get('multiplicador_doblaje')}x",
-            r.get("titulos_top10_netflix"),
-            r.get("millones_horas_netflix"),
-            r.get("estrategia_netflix")
-        ])
-
-    output.seek(0)
+    csv_text = generate_business_csv_text(data["ranking"])
     headers = {
         "Content-Disposition": 'attachment; filename="Netflix_Matriz_Decision_Hubs_Internacionales.csv"'
     }
-    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv; charset=utf-8", headers=headers)
+    return StreamingResponse(iter([csv_text]), media_type="text/csv; charset=utf-8", headers=headers)
 
 
 @app.get("/api/country/{code}/titles")
@@ -2025,6 +1792,26 @@ def get_titles_by_country(code: str, limit: int = 15):
 # 5. ENDPOINT DE RESOLUCIÓN DE PÓSTERS (CON CONTEXTUAL BANDIT) Y BACKDROPS
 # ==============================================================================
 
+def _warm_tmdb_entry_bg(tconst: str, fallback_title: str = ""):
+    """Hidrata en segundo plano un título faltante en TMDB sin bloquear hilos HTTP de pósters."""
+    if not tmdb_client.is_configured or tconst in TMDB_CACHE:
+        return
+    try:
+        info = tmdb_client.find_by_imdb_id(tconst, language="es-ES")
+        if info:
+            TMDB_CACHE[tconst] = {
+                "tconst": tconst,
+                "tmdb_id": info.get("id"),
+                "media_type": info.get("media_type"),
+                "poster_path": info.get("poster_path"),
+                "backdrop_path": info.get("backdrop_path"),
+                "title": info.get("title") or info.get("name") or fallback_title,
+                "overview_es": info.get("overview") or ""
+            }
+    except Exception:
+        pass
+
+
 @app.get("/api/poster/{tconst}")
 def get_poster_image(tconst: str, title: str = "", year: str = "", rating: str = "", genres: str = "", variant: int = 0):
     poster_url = None
@@ -2034,22 +1821,9 @@ def get_poster_image(tconst: str, title: str = "", year: str = "", rating: str =
             poster_url = f"https://image.tmdb.org/t/p/w500{alt_list[variant]}"
         elif TMDB_CACHE[tconst].get("poster_path"):
             poster_url = f"https://image.tmdb.org/t/p/w500{TMDB_CACHE[tconst]['poster_path']}"
-
-    if not poster_url and tmdb_client.is_configured:
-        try:
-            info = tmdb_client.find_by_imdb_id(tconst, language="es-ES")
-            if info and info.get("poster_path"):
-                poster_url = f"https://image.tmdb.org/t/p/w500{info['poster_path']}"
-                if tconst not in TMDB_CACHE:
-                    TMDB_CACHE[tconst] = {}
-                TMDB_CACHE[tconst]["poster_path"] = info.get("poster_path")
-                TMDB_CACHE[tconst]["backdrop_path"] = info.get("backdrop_path")
-                TMDB_CACHE[tconst]["title"] = info.get("title") or info.get("name") or title
-                TMDB_CACHE[tconst]["overview_es"] = info.get("overview") or ""
-                TMDB_CACHE[tconst]["media_type"] = info.get("media_type")
-                TMDB_CACHE[tconst]["tmdb_id"] = info.get("id")
-        except Exception:
-            poster_url = None
+    elif tmdb_client.is_configured:
+        # No bloquear la petición de imagen: disparar hidratación en background y servir póster SVG al instante
+        BG_TMDB_EXECUTOR.submit(_warm_tmdb_entry_bg, tconst, title)
 
     if poster_url:
         return RedirectResponse(url=poster_url, status_code=307)
@@ -2087,15 +1861,7 @@ def get_backdrop_image(tconst: str):
     if tconst in TMDB_CACHE and TMDB_CACHE[tconst].get("backdrop_path"):
         backdrop_url = f"https://image.tmdb.org/t/p/w1280{TMDB_CACHE[tconst]['backdrop_path']}"
     elif tmdb_client.is_configured:
-        try:
-            info = tmdb_client.find_by_imdb_id(tconst, language="es-ES")
-            if info and info.get("backdrop_path"):
-                backdrop_url = f"https://image.tmdb.org/t/p/w1280{info['backdrop_path']}"
-                if tconst not in TMDB_CACHE:
-                    TMDB_CACHE[tconst] = {}
-                TMDB_CACHE[tconst]["backdrop_path"] = info.get("backdrop_path")
-        except Exception:
-            backdrop_url = None
+        BG_TMDB_EXECUTOR.submit(_warm_tmdb_entry_bg, tconst, "")
 
     if backdrop_url:
         return RedirectResponse(url=backdrop_url, status_code=307)

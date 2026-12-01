@@ -1,5 +1,6 @@
 {
-  "n_sessions_evaluated": 180,
+  "protocol": "Zero-Leakage Masked-Protagonist Cross-Validation",
+  "n_sessions_evaluated": 200,
   "k": 10,
   "pool_titles": 19335,
   "models": {
@@ -7,19 +8,19 @@
       "recall_at_k": 0.0,
       "ndcg_at_k": 0.0,
       "intra_list_diversity": 69.1,
-      "catalog_coverage_pct": 0.05
+      "catalog_coverage_pct": 0.06
     },
     "Baseline_Solo_Generos": {
-      "recall_at_k": 11.67,
-      "ndcg_at_k": 0.0576,
-      "intra_list_diversity": 0.2,
+      "recall_at_k": 0.5,
+      "ndcg_at_k": 0.0016,
+      "intra_list_diversity": 8.9,
       "catalog_coverage_pct": 4.43
     },
     "Hibrido_NLP_Grafo_v5": {
-      "recall_at_k": 52.22,
-      "ndcg_at_k": 0.2608,
-      "intra_list_diversity": 1.1,
-      "catalog_coverage_pct": 7.25
+      "recall_at_k": 3.0,
+      "ndcg_at_k": 0.0194,
+      "intra_list_diversity": 22.9,
+      "catalog_coverage_pct": 7.95
     }
   }
 }

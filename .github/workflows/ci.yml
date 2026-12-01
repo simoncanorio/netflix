@@ -30,7 +30,9 @@ jobs:
           node-version: "20"
 
       - name: Validate Frontend JavaScript syntax
-        run: node --check web/js/app.js
+        run: |
+          node --check web/js/ui_helpers.js
+          node --check web/js/app.js
 
       - name: Run full unit & integration test suite
         run: python -m unittest discover -s tests -v

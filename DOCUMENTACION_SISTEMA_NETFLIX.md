@@ -1,14 +1,14 @@
-# 🎬 Guía Sencilla y Completa del Proyecto: Netflix Global Analytics (v7.0)
+# 🎬 Guía Sencilla y Completa del Proyecto: Netflix Global Analytics (v8.0)
 
-Este documento explica **de principio a fin y en palabras simples** cómo está armado el proyecto, dónde está cada archivo, qué hacen sus algoritmos matemáticos e Inteligencia Artificial por detrás y cómo usar cada herramienta de la aplicación web.
+Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus algoritmos matemáticos e Inteligencia Artificial sin sesgos ni trampas metodológicas, y cómo usar la plataforma web.
 
 ---
 
 ## 1. ¿Cuál es el objetivo del proyecto? (En pocas palabras)
 
 Netflix enfrenta dos grandes decisiones estratégicas:
-1. **Negocio e Inversión Internacional:** Producir en Hollywood cuesta una mediana de **USD 22 millones** por título y está saturado. Necesitamos decidir con datos reales **en qué país abrir el próximo estudio propio** (*Escenario A*), **dónde comprar licencias económicas de "Joyas Escondidas"** (*Escenario B*), **qué género exacto filmar en cada país** y **cuánto aporta realmente el doblaje** sin confundirlo con la fama previa.
-2. **Producto e Inteligencia Artificial:** Con más de **132.000 títulos**, construimos una **plataforma web estilo Netflix** que arranca en menos de 1 segundo, entiende conceptos y sinopsis mediante **Embeddings Semánticos (`SVD`)**, recorre un **Grafo de 66.030 Actores**, diversifica resultados (`MMR`) y recuerda tus perfiles en una base de datos real (`SQLite`).
+1. **Negocio e Inversión Internacional:** Producir en Hollywood cuesta una mediana de **USD 22 millones** (en dólares constantes de 2024) y el mercado anglosajón está saturado. Necesitamos decidir con datos reales **en qué país abrir el próximo estudio propio** (*Escenario A*), **dónde comprar licencias económicas de "Joyas Escondidas"** (*Escenario B*), **qué género exacto filmar en cada país** y **cuánto aporta causalmente localizar una obra a varios idiomas** sin confundirlo con su fama previa.
+2. **Producto e Inteligencia Artificial:** Con más de **132.000 títulos**, construimos una **plataforma web idéntica a Netflix** que arranca en menos de 1 segundo, nivela de forma justa los títulos populares con las joyas poco conocidas (**Dual TF-IDF L2**), capta conceptos mediante **Embeddings Semánticos (`SVD 96d`)**, recorre un **Grafo de 66.030 Actores** y recuerda tus perfiles en una base de datos real (`SQLite`).
 
 ---
 
@@ -17,76 +17,77 @@ Netflix enfrenta dos grandes decisiones estratégicas:
 ```text
 Netflix/
 │
-├── run_app.py                        👉 BOTÓN DE ENCENDIDO: Levanta el servidor y abre el navegador solo.
-├── server.py                         👉 CEREBRO DE LA WEB (FastAPI): API ultrarrápida con caché O(1) y SQL seguro.
-├── main.py                           👉 PIPELINE REPRODUCIBLE (7 Etapas): Procesa datos, costos, causalidad y tests IA.
+├── run_app.py                        👉 BOTÓN DE ENCENDIDO: Levanta el servidor y abre el navegador automáticamente.
+├── server.py                         👉 API WEB (FastAPI): Rutas rápidas, sesiones, pósters no bloqueantes y SQL seguro.
+├── main.py                           👉 PIPELINE REPRODUCIBLE (7 Etapas): Ejecuta de punta a punta todo el análisis.
 ├── recomendar.py                     👉 MODO CONSOLA: Permite consultar recomendaciones desde la terminal.
 ├── config.py / leer_datasets.py      👉 CONFIGURACIÓN Y CONECTOR: Rutas y lectura privada de credenciales (.env).
 ├── Dockerfile / render.yaml          👉 DESPLIEGUE CLOUD: Configuración lista para subir a internet (Docker / Render).
-├── .github/workflows/ci.yml          👉 INTEGRACIÓN CONTINUA: Ejecuta automáticamente los tests en GitHub Actions.
+├── .github/workflows/ci.yml          👉 INTEGRACIÓN CONTINUA: Corre automáticamente las 9 pruebas en GitHub Actions.
+│
+├── data/
+│   ├── macro_internet_population_reference.json • Tabla oficial CPI-U (inflación EE.UU.) y usuarios de internet (ITU).
+│   ├── tmdb_titles_cache.json        • Metadatos en español, pósters, tráilers y presupuestos verificados de TMDB.
+│   └── user_sessions.db              • Base SQLite WAL con caché LRU acotada donde se guardan tus perfiles y Mi Lista.
 │
 ├── src/                              🧠 MÓDULOS DE CIENCIA DE DATOS, ECONOMETRÍA E IA
 │   ├── stage1_ingestion.py           • Etapa 1: Comprime +40M de filas con DuckDB a Parquet (-87% de peso).
-│   ├── stage2_eda_cleaning.py        • Etapa 2: Joins 1:1 sin duplicados, limpieza de homónimos y Nota Bayesiana.
+│   ├── stage2_eda_cleaning.py        • Etapa 2: Joins 1:1, desambiguación SQL de homónimos, países TMDB y Nota Bayesiana.
 │   ├── stage3_history_trends.py      • Etapa 3: Evolución del cine internacional del VHS al Streaming (1980-2024).
 │   ├── stage4_hubs_decision.py       • Etapa 4: Clasificación estratégica de países (Hubs vs. Joyas Escondidas).
-│   ├── stage5_recommender.py         • Etapa 5: Motor Híbrido v7 (NLP + SVD 96d + Índice O(1) + Diversidad MMR).
+│   ├── stage5_recommender.py         • Etapa 5: Motor Híbrido v8 (Dual L2 TF-IDF + SVD 96d + Índice O(1) + MMR).
 │   ├── actor_graph.py                • Red de Talentos: Grafo de 66.030 actores (1-Hop y 2-Hop) con caché binaria.
-│   ├── audit_budgets_and_bias.py     • Costos Reales y Sesgo: Presupuestos USD de TMDB + ajuste de sesgo IMDb.
-│   ├── causal_and_genre_analytics.py • Inferencia Causal del Doblaje (Matching CEM) + Matriz País × Género.
-│   ├── evaluate_recommender.py       • Auditoría Científica: Experimento Leave-One-Out (Recall@10 = 52,22%).
-│   ├── session_store.py              • Persistencia SQLite WAL: Guarda perfiles, Mi Lista y Continuar Viendo.
+│   ├── audit_budgets_and_bias.py     • Presupuestos en USD Constantes 2024 (CPI) + penetración empírica IMDb/ITU.
+│   ├── causal_and_genre_analytics.py • Inferencia Causal Pre-Tratamiento (CEM), sensibilidad 2021-2024 y País×Género.
+│   ├── evaluate_recommender.py       • Evaluación Sin Circularidad (Zero-Leakage con enmascaramiento de protagonista).
+│   ├── business_service.py           • Servicio modular dinámico de negocio (cero datos hardcodeados en el servidor).
+│   ├── session_store.py              • Persistencia SQLite WAL con memoria LRU acotada (sin fugas de RAM).
 │   └── tmdb_client.py / paises.py    • Integración TMDB en español y normalización ISO de países.
 │
-├── tests/test_netflix_system.py      ✅ 8 PRUEBAS AUTOMÁTICAS DE CALIDAD (Seguridad, Datos, Causalidad, IA y Web)
-└── web/                              🖥️ INTERFAZ NETFLIX PREMIUM (index.html, css/netflix.css, js/app.js)
+├── tests/test_netflix_system.py      ✅ 9 PRUEBAS AUTOMÁTICAS DE CALIDAD (Seguridad, Causalidad, Zero-Leakage y Web)
+└── web/                              🖥️ INTERFAZ NETFLIX MODULAR (index.html, css/netflix.css, js/ui_helpers.js, js/app.js)
 ```
 
 ---
 
-## 3. Las Claves de Ciencia de Datos y Econometría (Explicadas Simple)
+## 3. Rigor Metodológico y Econométrico (Explicado Simple)
 
-### A. Promedio Bayesiano ("Nota Justa") y Cero Duplicados (`stage2`)
-* Resumimos primero `title.akas` a **1 fila por película** (0% duplicación), limpiamos **2.805 títulos homónimos** (como *"You"*) y aplicamos la fórmula Bayesiana ($m = 1.002$ votos, media mundial $C = 6,82$) para que películas con 5 votos de amigos no engañen al ranking.
+### A. Joins 1:1, Homónimos en SQL y Promedio Bayesiano (`stage2`)
+* Agregamos `title.akas` priorizando el título original (`isOriginalTitle = 1`), desambiguamos homónimos directamente en SQL con `ROW_NUMBER()` por votos (para que solo la serie verdadera *"You"* reciba las horas del Top 10), preservamos los países productores verificados de TMDB y aplicamos el **Promedio Bayesiano ($WR$, $m = 1.002$)** contra el ruido de pocos votos.
 
-### B. Inferencia Causal del Doblaje: ¿Correlación o Causalidad Real? (`causal_and_genre_analytics.py`)
-* **La pregunta difícil:** *"Las películas dobladas a $\ge 4$ idiomas llegan a 3 veces más países, pero ¿es gracias al doblaje o las doblaron porque ya eran famosas?"*
-* **Cómo lo demostramos científicamente (*Coarsened Exact Matching*):** Emparejamos **1.331 películas dobladas** contra **9.060 películas idénticas sin doblar** (mismo país, mismo género, misma época, misma cantidad de votos/fama y misma nota).
-* **Resultado:** Aislando la fama previa, doblar una obra genera un **Efecto Causal Puro (`ATT`) de `+6,90 países extra`** (Intervalo de Confianza 95%: `[6,26 ; 7,55]`, `t = 20,99`, `p < 0,0001`, multiplicador neto **`1,60x`**).
+### B. Presupuestos en Dólares Constantes de 2024 (Inflación CPI) y Sesgo Empírico IMDb (`audit_budgets_and_bias.py`)
+* **Ajuste por inflación:** Un millón de dólares de 1995 no vale lo mismo que hoy. Deflactamos los **253 presupuestos reales de largometrajes de TMDB** a **USD Constantes de 2024** usando el índice oficial **US BLS CPI-U**.
+* **Sesgo IMDb medido con datos reales:** En lugar de inventar números a mano, dividimos los **votos reales de IMDb de cada país sobre su población conectada a internet (ITU / Banco Mundial)** para compensar de forma justa a mercados emergentes subrepresentados.
 
-### C. Matriz `País × Género`: ¿Qué conviene filmar en cada país?
-En vez de invertir a ciegas, medimos en qué género brilla cada mercado:
-* **Corea del Sur (`KR`):** Drama & Thriller de supervivencia (**`99,0/100`**).
-* **Japón (`JP`):** Animación & Sci-Fi (**`88,5/100`**).
-* **España (`ES`) e India (`IN`):** Crimen / Suspenso (**`86,5/100`** y **`86,2/100`**).
-* **Dinamarca (`DK`) y Argentina (`AR`):** Drama nórdico (**`67,3/100`**) y Policial / Crimen argentino (**`56,4/100`**), con costos entre **65% y 85% menores** que los **USD 22M** de Hollywood.
+### C. Inferencia Causal Pre-Tratamiento y Robustez Temporal 2021–2024 (`causal_and_genre_analytics.py`)
+* **Sin sesgo post-tratamiento (Rubin / Pearl):** Para medir cuánto ayuda localizar una obra a $\ge 4$ idiomas en `title.akas` (*proxy de doblaje/subtitulado comercial*), **no condicionamos en los votos finales** (porque los votos crecen después del estreno). Emparejamos estrictamente sobre variables **anteriores al estreno**: País, Género, Época, Formato, Duración y **Reputación Ex-Ante del Director** (si ese director ya tenía un éxito en años *anteriores*). Resultado: **`+12,02 países extra` de efecto causal puro (`t = 20,82`, `p < 0,0001`)**.
+* **Control de ventana del Netflix Top 10 (2021–2024):** Como Netflix publicó su ranking de horas desde junio de 2021, verificamos la correlación de Spearman entre evaluar `2015–2024` vs. estrictamente `2021–2024`: **`ρ = 0,802`**, confirmando que los líderes (**Corea del Sur, España, Japón, Nórdicos**) se mantienen firmes.
 
 ---
 
-## 4. Cómo Funciona el Motor de IA v7 y la Aplicación Web
+## 4. Cómo Funciona la IA v8 (Y cómo se evaluó sin trampas ni circularidad)
 
-1. **Arranque Sub-Segundo e Índice `O(1)`:** La primera vez que corre, guarda el grafo y las matrices matemáticas precalculadas en `output/cache/`. Desde la segunda vez, **levanta en menos de 1 segundo** y responde recomendaciones en **< 5 milisegundos**.
-2. **Comprensión de Conceptos (`SVD 96d`) + Variedad (`MMR`):**
-   * Combina palabras exactas (`TF-IDF`) con **96 dimensiones de significado latente (`TruncatedSVD`)**, conectando historias similares aunque usen palabras distintas.
-   * Aplica **Maximal Marginal Relevance (`MMR`)** para no llenarte la pantalla con 10 películas casi idénticas.
-   * Validado científicamente: **`Recall@10 = 52,22%`** vs. `11,67%` del baseline por géneros (**4,5 veces más preciso**).
-3. **Experiencia Limpia Estilo Netflix:**
-   * **Barra superior despejada:** Solo muestra las secciones principales en una sola línea, el buscador inteligente y tu perfil activo.
-   * **Hero Rotativo con Vista Previa de Video**, **Top 10 con números gigantes SVG (`1`–`10`)**, **Píldoras de Estado de Ánimo (*Moods*)**, **Perfiles en vivo (`¿Quién está viendo?`)**, **`👍 / 👎`**, **`Continuar viendo`** y **Curva de Notas por Episodio** en series.
-   * **Buscador Inteligente con Autocompletado y Tolerancia a Errores (*Fuzzy Search*):** Si escribís `"stranger tings"` o `"darin"` sin tilde, te corrige automáticamente y encuentra los títulos y actores.
-   * **Panel Técnico Oculto (`Ctrl + D`):** El diagnóstico del **Grafo de Actores** y las métricas de IA permanecen ocultos para no ensuciar la vista; presionando **`Ctrl + D`** podés abrirlos (y tocar *Ampliar* para ver la red en pantalla completa) o imprimir un **Reporte Ejecutivo PDF limpio** (`@media print`).
+1. **Doble Espacio TF-IDF L2 Nivelado (`stage5_recommender.py`):**
+   * Separamos los **metadatos estructurados** (presentes en el **100% de los 66.408 títulos** con norma `1.0` exacta) de las **sinopsis en texto**, para que tener una sinopsis larga en caché nunca tape ni perjudique a las joyas ocultas del catálogo.
+2. **Evaluación *Zero-Leakage* (Sin Circularidad en `evaluate_recommender.py`):**
+   * Tomamos 200 sesiones reales de películas unidas por un mismo protagonista, **borramos al 100% el nombre de ese protagonista del historial** y obligamos a los modelos a encontrar la película oculta entre **19.335 candidatas (`Top 10` = `0,05%` del catálogo)**:
+     * **Popularidad Pura:** `Recall@10 = 0,00%` | `NDCG@10 = 0,0000`
+     * **Solo Géneros:** `Recall@10 = 0,50%` | `NDCG@10 = 0,0016`
+     * **Nuestro Híbrido Dual L2 + SVD + Grafo 2-Hop:** **`Recall@10 = 3,00%` (`6 veces` superior a Solo Géneros y `60 veces` superior al azar)** y **`NDCG@10 = 0,0194` (`12,1 veces` superior)**.
+3. **Contextual Bandit con Impresiones Reales (`ui_helpers.js` + `server.py`):**
+   * Un `IntersectionObserver` cuenta cuántas carátulas viste en pantalla (`pulls`) aunque no hagas clic, calculando el **CTR empírico real (`clics / impresiones`)**, con soporte para **pantallas táctiles móviles** y cierre accesible con tecla **`Escape`**.
 
 ---
 
 ## 5. Comandos Rápidos
 
 ```powershell
-# Encender la plataforma web (http://127.0.0.1:8000)
+# 1. Encender la plataforma web (http://127.0.0.1:8000 — Panel técnico oculto con Ctrl+D)
 python run_app.py
 
-# Correr las 8 pruebas automáticas de calidad
+# 2. Correr las 9 pruebas automáticas de calidad
 python -m unittest discover -s tests -v
 
-# Re-ejecutar las 7 etapas del pipeline analítico
+# 3. Ejecutar las 7 etapas completas del pipeline analítico
 python main.py --all
 ```

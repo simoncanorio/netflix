@@ -438,12 +438,12 @@
         </div>
       </div>
 
-      <!-- GRÁFICO DE IMPACTO DEL DOBLAJE VS SUBTITULADO -->
+      <!-- GRÁFICO DE IMPACTO DE LOCALIZACIÓN MULTI-IDIOMA VS SUBTITULADO SIMPLE -->
       <div class="map-card-container">
         <div class="map-card-header">
           <div>
-            <h3 style="font-size: 17px; font-weight: 700;">🗣️ Matriz de Doblaje vs. Subtitulado por Mercado</h3>
-            <p style="font-size: 12px; color: #888;">Expansión del alcance de países cuando un título se localiza a &ge;4 idiomas en title.akas</p>
+            <h3 style="font-size: 17px; font-weight: 700;">🗣️ Impacto de Localización Multi-Idioma (&ge;4 idiomas en title.akas)</h3>
+            <p style="font-size: 12px; color: #888;">Expansión del alcance de países por localización internacional (proxy de doblaje/subtitulado comercial)</p>
           </div>
         </div>
         <div id="dubbing-bar-plotly" class="plotly-chart-box" style="height: 270px;"></div>
@@ -601,7 +601,7 @@
   <!-- =========================================================================
        4. MODAL DE DETALLE (CON TRÁILER YOUTUBE, GRAFO Y HOOK EPISODE EN SERIES)
        ========================================================================= -->
-  <div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-box">
       <button class="modal-close" onclick="closeModal()">&#10005;</button>
       <div class="modal-hero" id="modal-hero-banner" style="background: linear-gradient(135deg, #222, #000);">
@@ -768,10 +768,10 @@
     </div>
 
     <div style="margin-top: 8px; border-top: 1px solid #2a2a2a; padding-top: 8px;">
-      <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación Offline (Leave-One-Out @ K=10):</strong>
+      <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación Sin Fuga (Zero-Leakage @ K=10):</strong>
       <div id="debug-offline-benchmark" style="margin-top: 4px; background: #151515; border: 1px solid #282828; border-radius: 4px; padding: 6px 8px; font-size: 10px; color: #bbb; line-height: 1.45;">
-        <div><strong style="color:#46d369;">Híbrido NLP + Grafo v5:</strong> Recall@10 <strong>52.2%</strong> | NDCG <strong>0.261</strong></div>
-        <div style="color:#888;">Solo Géneros: 11.7% (0.058) • Popularidad: 0.0% • Persistencia: SQLite WAL</div>
+        <div><strong style="color:#46d369;">Híbrido Dual L2 + SVD + Grafo:</strong> Recall@10 <strong>3.0%</strong> (6x vs Géneros) | NDCG <strong>0.019</strong> (12x)</div>
+        <div style="color:#888;">Solo Géneros: 0.5% • Popularidad: 0.0% • Catálogo completo: 19,335 obras</div>
       </div>
     </div>
 
@@ -786,7 +786,7 @@
   <!-- =========================================================================
        6. EXPLORADOR INTERACTIVO DE RED DE ACTORES EN PANTALLA COMPLETA
        ========================================================================= -->
-  <div class="modal-backdrop" id="graph-fullscreen-backdrop">
+  <div class="modal-backdrop" id="graph-fullscreen-backdrop" role="dialog" aria-modal="true">
     <div class="modal-box" style="max-width: 960px; padding: 24px 28px;">
       <button class="modal-close" id="btn-close-fullscreen-graph">&#10005;</button>
       <div style="margin-bottom: 14px;">
@@ -808,6 +808,7 @@
     </div>
   </div>
 
+  <script src="/static/js/ui_helpers.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

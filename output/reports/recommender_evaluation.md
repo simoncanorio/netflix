@@ -1,16 +1,12 @@
-# Evaluación Cuantitativa Offline del Recomendador (Leave-One-Out @ K=10)
+# Evaluación Cuantitativa Offline SIN CIRCULARIDAD (Zero-Leakage @ K=10)
 
-* **Protocolo Experimental:** *Leave-One-Out Cross-Validation* sobre `180` sesiones de usuario multi-interés sobre un catálogo candidato de `19,335` títulos relevantes (`numVotes >= 5,000`).
-* **Objetivo:** Medir cuánto mejora el **Modelo Híbrido v5 (Sinopsis NLP Bigramas + Grafo de Actores 2-Hop + Rating Bayesiano)** frente a recomendar únicamente lo más popular o filtrar solo por géneros.
+* **Protocolo Riguroso Anti-Circularidad:** `200` sesiones orgánicas independientes sobre `19,335` títulos relevantes (`numVotes >= 5,000`), construidas tomando obras de un mismo protagonista pero **borrando al 100% el nombre de ese protagonista del historial entregado a los modelos**.
+* **Por qué elimina toda fuga de datos:** No se usó TF-IDF para construir el examen, y el actor que une el *ground-truth* está **oculto**. El modelo híbrido solo logra recuperar la película faltante gracias a la **propagación 2-Hop en el Grafo de Co-Estrellas + País + Época + Embeddings SVD**.
 
-## Resultados Comparativos Auditados
+## Resultados Auditados (Sin Fuga de Datos)
 
-| Modelo Evaluado | Recall@10 (Hit Rate) | NDCG@10 (Calidad de Ranking) | Diversidad Intra-Lista (ILD) | Cobertura de Catálogo |
+| Arquitectura Evaluada | Recall@10 (Hit Rate) | NDCG@10 (Ranking) | Diversidad Intra-Lista | Cobertura de Catálogo |
 | :--- | :---: | :---: | :---: | :---: |
-| **1. Baseline: Popularidad Global Pura** | 0.0% | 0.0 | 69.1% | 0.05% |
-| **2. Baseline: Contenido Simple (Solo Géneros)** | 11.67% | 0.0576 | 0.2% | 4.43% |
-| **3. Propuesto: Híbrido NLP Sinopsis + Grafo Actores v5** | **52.22%** | **0.2608** | **1.1%** | **7.25%** |
-
-## Interpretación Técnica
-1. **Salto en Precisión (`Recall@10` y `NDCG@10`):** El baseline de popularidad sufre de concentración en *blockbusters* y apenas acierta el ítem específico oculto de nicho. Al incorporar los **bigramas semánticos de las sinopsis en español** y la **propagación 1-Hop / 2-Hop del Grafo de Actores**, el modelo híbrido multiplica drásticamente la tasa de acierto y posiciona el título correcto en los primeros lugares del carrusel.
-2. **Mayor Cobertura de Catálogo (*Long-Tail Discovery*):** Mientras que el ranking de popularidad recomienda casi siempre los mismos 10 títulos a todos los usuarios (`0.05%` de cobertura), el modelo híbrido explora el `7.25%` del catálogo, impulsando las **Joyas Escondidas Internacionales**.
+| **1. Baseline: Popularidad Global Pura** | 0.0% | 0.0 | 69.1% | 0.06% |
+| **2. Baseline: Contenido Simple (Solo Géneros)** | 0.5% | 0.0016 | 8.9% | 4.43% |
+| **3. Propuesto: Híbrido Dual TF-IDF + SVD + Grafo 2-Hop** | **3.0%** | **0.0194** | **22.9%** | **7.95%** |

@@ -4915,7 +4915,14 @@
     "vote_average": 8.542,
     "overview_es": "A raíz de la desaparición de un niño, un pueblo desvela un misterio relacionado con experimentos secretos, fuerzas sobrenaturales aterradoras y una niña muy extraña.",
     "title_es": "Stranger Things",
-    "original_language": "en"
+    "original_language": "en",
+    "trailer_key": "kJiQgdEU7Jk",
+    "alt_posters": [
+      "/uOOtwVbSr4QDjAGIifLDwpb2Pdl.jpg",
+      "/uKYUR8GPkKRCksczYDJb3pwZauo.jpg",
+      "/xvSUOU0IEbLka8RixocDfwgkdWZ.jpg",
+      "/cVxVGwHce6xnW8UaVUggaPXbmoE.jpg"
+    ]
   },
   "tt13443470": {
     "tconst": "tt13443470",
@@ -24576,5 +24583,321 @@
     "overview_es": "Esta precuela de \"Breaking Bad\" nominada al Emmy narra la vida del picapleitos Jimmy McGill y su transformación en Saul Goodman, el abogado de moral laxa.",
     "media_type": "tv",
     "tmdb_id": 60059
+  },
+  "tt4272866": {
+    "poster_path": "/eeH3tGP4VbQ3VhONuxt6jpPge2I.jpg",
+    "backdrop_path": "/5qNBH6tY6Jihzo9SqzvrJFHMPgz.jpg",
+    "title": "El niño y la bestia",
+    "overview_es": "Kyuta, un niño solitario que vive en el mundo de los humanos, y Kumatetsu, una bestia solitaria que vive en un mundo fantástico establecen una relación de maestro-aprendiz que se irá fortaleciendo con el tiempo. Superando su soledad, se darán cuenta cuánto se necesitan mutuamente. Su afortunado encuentro será el inicio de una aventura más allá de tu imaginación.",
+    "media_type": "movie",
+    "tmdb_id": 315465
+  },
+  "tt3915174": {
+    "poster_path": "/b5Jb7GoQaqIXy4VEdnQa0UrQZI.jpg",
+    "backdrop_path": "/jr8tSoJGj33XLgFBy6lmZhpGQNu.jpg",
+    "title": "El Gato con Botas: El último deseo",
+    "overview_es": "El gato con botas descubre que ha agotado ocho de sus nueve vidas por lo que inicia una nueva para hallar la Estrella de los Deseos y así recuperar sus vidas.",
+    "media_type": "movie",
+    "tmdb_id": 315162,
+    "tconst": "tt3915174",
+    "overview": "El gato con botas descubre que ha agotado ocho de sus nueve vidas por lo que inicia una nueva para hallar la Estrella de los Deseos y así recuperar sus vidas.",
+    "trailer_key": "7afDrYLajRk",
+    "alt_posters": [
+      "/kuf6dutpsT0vSVehic3EZIqkOBt.jpg",
+      "/p7NM6yGnognK5FjYW6zLYVbqMCT.jpg",
+      "/bE5dsNfmlClOfKqI121jqO5kTTw.jpg",
+      "/1NqwE6LP9IEdOZ57NCT51ftHtWT.jpg"
+    ],
+    "country": "US"
+  },
+  "tt5675620": {
+    "poster_path": "/8OdIbo68mFE4w6jXA20aL8ocPsE.jpg",
+    "backdrop_path": "/jBGjbSDRxOEudW9rmQbWDzJUKq9.jpg",
+    "title": "Marvel - The Punisher",
+    "overview_es": "Un antiguo marine decidido a castigar a los asesinos de su familia termina atrapado en una conspiración militar.",
+    "media_type": "tv",
+    "tmdb_id": 67178
+  },
+  "tt11107074": {
+    "poster_path": "/vH5stD5pTogbZVXadIKQyMSKzTt.jpg",
+    "backdrop_path": "/9guoVF7zayiiUq5ulKQpt375VIy.jpg",
+    "title": "My Hero Academia: El despertar de los héroes",
+    "overview_es": "Mientras ponen en práctica sus habilidades de héroe en la pacífica isla de Nabu, los niños de la clase 1-A se enfrentan al ataque de un temible villano llamado Nine.",
+    "media_type": "movie",
+    "tmdb_id": 592350,
+    "tconst": "tt11107074",
+    "overview": "Mientras ponen en práctica sus habilidades de héroe en la pacífica isla de Nabu, los niños de la clase 1-A se enfrentan al ataque de un temible villano llamado Nine.",
+    "trailer_key": "W6LxpZeIxNQ",
+    "alt_posters": [
+      "/vH5stD5pTogbZVXadIKQyMSKzTt.jpg",
+      "/kpWsIkfXrnQ1pmR79qAHHq7DPxc.jpg",
+      "/p71G70JfVoZoX1LyCOq72hXZrKU.jpg",
+      "/zGVbrulkupqpbwgiNedkJPyQum4.jpg"
+    ],
+    "country": "JP"
+  },
+  "tt19500164": {
+    "poster_path": "/w4YxG02JkB6XPLjTDG6VPei8lby.jpg",
+    "backdrop_path": "/sidvlo7V8VMyskNKGwua0Tarbol.jpg",
+    "title": "Nimona",
+    "overview_es": "Un caballero acusado de un trágico crimen se alía con una peleona joven metamorfa para demostrar su inocencia. Pero ¿podría ser ella el monstruo al que juró destruir?",
+    "media_type": "movie",
+    "tmdb_id": 961323
+  },
+  "tt2386490": {
+    "poster_path": "/rhnoAReqO3Xoe6GbJhT3409lnq8.jpg",
+    "backdrop_path": "/h3KN24PrOheHVYs9ypuOIdFBEpX.jpg",
+    "title": "Cómo entrenar a tu dragón 3",
+    "overview_es": "Lo que comenzó como la inesperada amistad entre un joven vikingo y un temible dragón, Furia Nocturna,  se ha convertido en una épica trilogía que ha recorrido sus vidas. En esta nueva entrega, Hipo y Desdentao descubrirán finalmente su verdadero destino: para uno, gobernar Isla Mema junto a Astrid; para el otro, ser el líder de su especie. Pero, por el camino, deberán poner a prueba los lazos que los unen, plantando cara a la mayor amenaza que jamás haya afrontado... y a la aparición de una Furia Nocturna hembra.",
+    "media_type": "movie",
+    "tmdb_id": 166428
+  },
+  "tt1474276": {
+    "poster_path": "/gDyV3Y8RXB3uMrdjyeb2idlkRlo.jpg",
+    "backdrop_path": "/wSFAoevZuVBo4L9f8NgYSD1o9cQ.jpg",
+    "title": "Summer Wars",
+    "overview_es": "Kenji Koise, un genio de las matemáticas, acepta la invitación de Natsuki Shinohara para pasar el verano con su familia, fingiendo ser su novio. Sin embargo, lo que parecía una simple farsa se convierte en una gran aventura cuando deben enfrentarse juntos a una crisis cibernética que amenaza el mundo.",
+    "media_type": "movie",
+    "tmdb_id": 28874
+  },
+  "tt1855199": {
+    "poster_path": "/eoXAkRSVP8yVBbYNh0vkDWLvUh.jpg",
+    "backdrop_path": "/wK2D1OAodmCWtaPxybcBFCLRskF.jpg",
+    "title": "Sin Tregua",
+    "overview_es": "Los agentes Taylor y Zavala son dos policías de Los Angeles que patrullan las calles y que tendrán que superar su mayor reto cuando se convierten en el objetivo de una peligrosa banda de narcotraficantes que han puesto precio a su cabeza.",
+    "media_type": "movie",
+    "tmdb_id": 77016
+  },
+  "tt11165358": {
+    "poster_path": "/3If6yATaYZ2uXxBaPL6S70UrlcE.jpg",
+    "backdrop_path": "/vgQnqlVgtlH8dpjX54ChjYZUjE.jpg",
+    "title": "Hora de Aventuras: Tierras Lejanas",
+    "overview_es": "Hora de Aventuras tiene una secuela con nuevas aventuras en otros mundos.",
+    "media_type": "tv",
+    "tmdb_id": 94810
+  },
+  "tt5959980": {
+    "poster_path": "/tl3WcNY41um1OOsjr3z6eqK31yN.jpg",
+    "backdrop_path": "/a2VB68TZft81Vvgs3eLPIiXSBjb.jpg",
+    "title": "வடசென்னை",
+    "overview_es": "",
+    "media_type": "movie",
+    "tmdb_id": 410331
+  },
+  "tt1409055": {
+    "poster_path": "/tBfw3Gw1T4jEmFVAgFZ1O5zdn34.jpg",
+    "backdrop_path": "/oz5zbMBKCUsb7hsbjdxvK8yagPD.jpg",
+    "title": "Dragon Ball Z Kai",
+    "overview_es": "Tras descubrir su herencia saiyan, Goku se convierte en el principal defensor de su planeta adoptivo, la Tierra, superando todos los límites para hacer frente a amenazas como la de los últimos miembros de la orgullosa raza guerrera de los saiyans, el cruel tirano espacial Freezer, el androide perfecto llegado del futuro Cell o el maléfico e infantil demonio Buu.",
+    "media_type": "tv",
+    "tmdb_id": 61709
+  },
+  "tt5099020": {
+    "poster_path": "/flEeYhreChxcQcbBrcGB3JrhPRQ.jpg",
+    "backdrop_path": "/51cdo7Vjhxtlwg2moo2eXDlzAbD.jpg",
+    "title": "Una vida regalada",
+    "overview_es": "Un hombre de negocios corrupto y el hombre de la familia intenta moverse su manera a través de sus crecientes problemas internos, legales, y financieros.",
+    "media_type": "tv",
+    "tmdb_id": 64379
+  },
+  "tt32080090": {
+    "poster_path": "/8KWEOKyewUzA2jCUKirF9XqUO8p.jpg",
+    "backdrop_path": "/bs5JrzKUX2HHyLwL5qs69PihoGd.jpg",
+    "title": "సారంగదరియా",
+    "overview_es": "",
+    "media_type": "movie",
+    "tmdb_id": 1340378
+  },
+  "tt4987556": {
+    "poster_path": "/bNveKBVzN2E8WmXvehxARxweKtf.jpg",
+    "backdrop_path": "/aRB5UvDflR0A4qDFxjOpiiLD7bf.jpg",
+    "title": "தனி ஒருவன்",
+    "overview_es": "",
+    "media_type": "movie",
+    "tmdb_id": 280165
+  },
+  "tt0400234": {
+    "poster_path": "/jzqsxRSmaYBwbXVMvqQ54fOljTD.jpg",
+    "backdrop_path": "/2BCAKAno5MjKXAhLyo0Bc1XSF6h.jpg",
+    "title": "Black Friday",
+    "overview_es": "",
+    "media_type": "movie",
+    "tmdb_id": 28740
+  },
+  "tt0376127": {
+    "poster_path": "/9yvvHfswmlMcuivXe6gRu6uTzhu.jpg",
+    "backdrop_path": "/ed4iq5kHCDnrsvCaXDItZGEUV6f.jpg",
+    "title": "அந்நியன்",
+    "overview_es": "",
+    "media_type": "movie",
+    "tmdb_id": 19978
+  },
+  "tt7745068": {
+    "poster_path": "/9LjBVBcRM0VW2yywXu5p6bqX965.jpg",
+    "backdrop_path": "/b9qGMCOrMbxUjD6xDAYPoIPnYcC.jpg",
+    "title": "My Hero Academia: Dos héroes",
+    "overview_es": "All Might y Deku aceptan una invitación para visitar una ciudad flotante llamada I Island donde conocen a una chica y pelean contra un villano que tiene a toda la isla de rehén.",
+    "media_type": "movie",
+    "tmdb_id": 505262
+  },
+  "tt32176689": {
+    "poster_path": "/vhcfcBxLv8TyEoGE98BADqLCnMQ.jpg",
+    "backdrop_path": "/tUbwMOYP4cuGL1sQ0edz5943rBY.jpg",
+    "title": "My Hero Academia: You're Next",
+    "overview_es": "En una sociedad en la que héroes y villanos luchan continuamente en nombre de la paz y el caos, Deku, un estudiante de U.A. High School que aspira a ser el mejor héroe posible, se enfrenta al villano que imita al héroe al que admira desde hace tiempo. ¿Podrán Deku y el resto de la clase 1-A del instituto U.A. proteger el mundo acabando con Dark Might, el hombre que pretende ser el nuevo Símbolo de la Paz?",
+    "media_type": "movie",
+    "tmdb_id": 1159311
+  },
+  "tt13544716": {
+    "poster_path": "/u9JXGdxsb7jbRhqaeVWzCBwiY19.jpg",
+    "backdrop_path": "/g3pIN5kRvmtcdtzjsJomZ1sw2QO.jpg",
+    "title": "My Hero Academia: Misión mundial de héroes",
+    "overview_es": "Deku es perseguido por la policía, acusado de asesinato en masa, mientras que el resto de super héroes han de enfrentarse a un incidente que afecta a todo el mundo. Tercera película de la serie anime \"My Hero Academia\".",
+    "media_type": "movie",
+    "tmdb_id": 768744
+  },
+  "tt15494038": {
+    "poster_path": "/5giCJJApV1bWLVK9JB0rst1l9X2.jpg",
+    "backdrop_path": "/7id7oE3gqZuO0piWN20Ev7V90wl.jpg",
+    "title": "Hogar a la deriva",
+    "overview_es": "Un día de verano, Kosuke y sus amigos deciden explorar un edificio que será demolido. Pero la aventura resulta ser más extraña de lo que pensaban: mágicamente, aparecen en medio del océano.",
+    "media_type": "movie",
+    "tmdb_id": 877957
+  },
+  "tt2375692": {
+    "poster_path": "/mZcSwrDdw6cdOVgXm496DgwrQcQ.jpg",
+    "backdrop_path": "/A7lo83g09i3cDmLRKtDiiYN8w0z.jpg",
+    "title": "Black Sails",
+    "overview_es": "Basada en la famosa novela ‘La isla del tesoro’, aventuras de piratas plagada de sangre, sexo y violencia, ‘Black Sails‘ sigue las aventuras con el capitán Flint, un famoso pirata que supuestamente depositó un tesoro en una isla. Flint estará acompañado de un grumete llamado Long John Silver.",
+    "media_type": "tv",
+    "tmdb_id": 47665
+  },
+  "tt3028018": {
+    "poster_path": "/VrYTAlyK3TDa379pk20WpAHKmh.jpg",
+    "backdrop_path": "/A1UxV47akI0LYiNcIwifTVGEqfV.jpg",
+    "title": "Ao no Exorcist Movie",
+    "overview_es": "Este mundo se compone de dos dimensiones unidas como una sola, justo como un espejo. El primero es el mundo en el que los humanos viven, Assiah. El otro es el mundo de los demonios, Gehenna (infierno). Por lo general, los viajes entre ambos, y de hecho cualquier tipo de contacto entre los dos, es imposible. Sin embargo, los demonios pueden pasar a este mundo por poseer cualquier cosa que exista dentro de este. Satanás es el dios de los demonios, pero hay una cosa que no tiene, y eso es una sustancia en el mundo humano que sea lo suficientemente podeerosa para contenerle a él. Con este fin creó a Rin, su hijo de una mujer humana, pero debera su hijo estar deacuerdo con sus planes O se convertirá en algo más … Un exorcista.",
+    "media_type": "movie",
+    "tmdb_id": 201223
+  },
+  "tt2981768": {
+    "poster_path": "/pBX3WwJhmMhx98SbFfGWNEhBXUs.jpg",
+    "backdrop_path": "/94x68VYBvHyrt6ewxMKu1UiI05Q.jpg",
+    "title": "Patema: Dos mundos inversos",
+    "overview_es": "Continuación de la miniserie online \"Patema Inverted: Beginning of the Day\". Aquella serie nos presentaba el mundo en el que ahora Yasuhiro ubica esta película, un mundo en el que el ser humano ha acabado reducido al subsuelo, ocupando pozos y túneles, repletos de tuberías, donde han de llevar unos trajes especiales a modo de protección y donde viven una existencia modesta pero mayormente feliz. La princesa de esa comunidad es Patema, una joven curiosa a la que le gusta explorar y que siente predilección por la Zona de Peligro, un área especialmente prohibida a pesar de que nadie le haya sabido explicar por qué, en la que acabará descubriendo un importante secreto que desatará una apasionante historia.",
+    "media_type": "movie",
+    "tmdb_id": 212167
+  },
+  "tt13884144": {
+    "poster_path": "/w6U2pGQokqWh2wJLRaXi0bVd3zF.jpg",
+    "backdrop_path": "/vkjsoMF86dJIv6Sgtd4CcuR8kzh.jpg",
+    "title": "The Seven Deadly Sins: La maldición de la luz",
+    "overview_es": "Con la ayuda del \"Dragón Sin of Wrath\" Meliodas y los peores rebeldes de la historia, los Siete Pecados Capitales, la \"Guerra Santa\", en la que cuatro razas, incluyendo Humanos, Diosas, Hadas y Gigantes lucharon contra los Demonios, finalmente se sobre. A costa de la vida de Escanor \"El pecado del orgullo del león\", el Rey Demonio fue derrotado y el mundo recuperó la paz. Después de eso, cada uno de los pecados toma su propio camino.",
+    "media_type": "movie",
+    "tmdb_id": 843241
+  },
+  "tt4729430": {
+    "poster_path": "/aLniylyJlbXEdxvaGSuQkRACWUx.jpg",
+    "backdrop_path": "/cYQvXNPZLow73lhspVQ7CYlT3Mi.jpg",
+    "title": "Klaus",
+    "overview_es": "Un cartero egoísta y un juguetero huraño forjan una amistad muy especial, que sembrará la alegría en un pueblo frío y oscuro.",
+    "media_type": "movie",
+    "tmdb_id": 508965
+  },
+  "tt0983193": {
+    "poster_path": "/dxOPe0RQMlBT0Z19qgSquS9KRto.jpg",
+    "backdrop_path": "/6mqgl2szMLRYj4lhlXOjju5Tpeo.jpg",
+    "title": "Las aventuras de Tintín: El secreto del unicornio",
+    "overview_es": "Tintín, un joven periodista dotado de una curiosidad insaciable, y su leal perro Milú descubren que la maqueta de un barco contiene un enigmático y secular secreto que deben investigar. A partir de ese momento, Tintín se verá acosado por Ivan Ivanovitch Sakharine, un diabólico villano que cree que el joven ha robado un valioso tesoro vinculado a un cruel pirata llamado Rackham el Rojo. Pero, con la ayuda de Milú, del cascarrabias capitán Haddock y de los torpes detectives Hernández y Fernández, viajará por medio mundo, sirviéndose de su proverbial astucia para burlar a sus perseguidores y encontrar antes que ellos El Unicornio, un navío hundido que puede proporcionar la clave de una fabulosa fortuna y de una antigua maldición.",
+    "media_type": "movie",
+    "tmdb_id": 17578
+  },
+  "tt10734928": {
+    "poster_path": "/ogqmdo6Vuofr1FkDQgwB1PHw4ZC.jpg",
+    "backdrop_path": "/niMCrXNVxEYXHSeQU0GPos0vdED.jpg",
+    "title": "La leyenda de Hei",
+    "overview_es": "Durante generaciones, los humanos han creído que los demonios eran leyendas, sin saber que realmente coexisten con nosotros. Hei es un gato demonio que ha vivido siempre feliz en los bosques de las montañas, hasta que la expansión de la ciudad acaba destruyendo su propio hogar. En ese momento, Hei comienza a vagar por el mundo buscando un nuevo lugar en el que cobijarse.  Una película precuela de la serie web Luo Xiao Hei Zhan Ji. Los espectadores descubrirán cómo Xiao Hei obtuvo el apellido Luo. También se espera que el episodio 28 de la serie sea lanzado justo antes de que la película se transmita en los cines después de un paréntesis de 2 años.",
+    "media_type": "movie",
+    "tmdb_id": 620249
+  },
+  "tt1192628": {
+    "poster_path": "/99Dpm7Ep8OelbNyEVBlln50EHGj.jpg",
+    "backdrop_path": "/mOtKQlXdL5J4lwqcSFlkZmgmFeZ.jpg",
+    "title": "Rango",
+    "overview_es": "El actor Rango es un solitario camaleón que vive en la inmensidad del desierto Mojave. Quiere ser un representante de la ley en un sediento pueblo llamado Dirt, pero enseguida se da cuenta de que hay una gran diferencia entre actuar y vivir la vida real, así que no tiene más remedio que enfrentarse a algunos aspectos de su identidad y aprender el significado y el valor de la amistad. Su misión consistirá en descubrir la conspiración que está detrás de la desaparición del agua en el pueblo. Film de animación del director de \"Piratas del Caribe\", con las voces originales de Johnny Depp (Rango), Abigail Breslin, Isla Fisher y Bill Nighy.",
+    "media_type": "movie",
+    "tmdb_id": 44896
+  },
+  "tt7339826": {
+    "poster_path": "/hUJvmSl8EOFAYgXO1VfwNoQPRLX.jpg",
+    "backdrop_path": "/5nkKy7eEDsXqsxFLJy3GxZhE90J.jpg",
+    "title": "Maquia, una historia de amor inmortal",
+    "overview_es": "Maquia pertenece a un grupo de gente que deja de envejecer en la adolescencia. Aunque vive tranquila, se siente sola. Esa tranquilidad se rompe cuando un ejército les invade para buscar el secreto de la inmortalidad. Maquia escapa, pero pierde a sus amigos y su hogar. En el bosque conocerá a Ariel, un pequeño que ha perdido a sus padres. La historia desarrolla la relación entre Maquia, que no envejece, y Ariel, que sí.",
+    "media_type": "movie",
+    "tmdb_id": 476292
+  },
+  "tt0112851": {
+    "poster_path": "/oEQfoCLT3OTvWJQHmQUQ4yjBGK8.jpg",
+    "backdrop_path": "/pBje8Zw42aEy7E2IxrCIw9jM4qC.jpg",
+    "title": "Desperado",
+    "overview_es": "Un joven mariachi marcado por la fatalidad y el destino se sumerge en el oscuro mundo del hampa cargado con un viejo estuche de guitarra que esconde todo tipo de armas. Su objetivo es seguir la sangrienta pista que le lleva hasta el infame narcotraficante Bucho. Con la ayuda de la dueña de un café de un pequeño pueblo tomado por un traficante de drogas, se enfrentará al bandido en un duelo marcado por la pólvora, la sangre y la acción.",
+    "media_type": "movie",
+    "tmdb_id": 8068
+  },
+  "tt0448694": {
+    "poster_path": "/fAlBIEtnEdySbpPnrQL54vW1p8s.jpg",
+    "backdrop_path": "/c5MCkebYhFuhmi32x760HfcvLIO.jpg",
+    "title": "El Gato con Botas",
+    "overview_es": "Mucho antes de que conociera a Shrek, el conocido espadachín, amante y fuera de la ley Gato con Botas se convierte en un héroe al emprender una aventura junto a la dura y espabilada Kitty Zarpassuaves y el astuto Humpty Dumpty para salvar a su pueblo. Complicándoles las cosas por el camino están los infames forajidos Jack y Jill, que harán cualquier cosa para que Gato y su banda no lo consigan.",
+    "media_type": "movie",
+    "tmdb_id": 417859
+  },
+  "tt11657662": {
+    "poster_path": "/y76K8SvpzFQ8gkp3lMmeoB7I6WN.jpg",
+    "backdrop_path": "/orGlr1vHTgbDkGJPwuBjd8ncVjQ.jpg",
+    "title": "The Witcher: La pesadilla del lobo",
+    "overview_es": "El brujo Vesemir mata monstruos por el dinero y la gloria. Hasta que surge una nueva amenaza y debe enfrentarse a los demonios de su mísero pasado.",
+    "media_type": "movie",
+    "tmdb_id": 666243
+  },
+  "tt22868844": {
+    "poster_path": "/jm2BckEhy1upr4iPpOZ6WTx1tWw.jpg",
+    "backdrop_path": "/rogeBJK44LtWynOqzMFmEF30T80.jpg",
+    "title": "Black Clover: La espada del rey mago",
+    "overview_es": "Mientras un audaz chico sin poderes mágicos intenta proclamarse Rey de los Magos, cuatro proscritos que antes ostentaban ese título vuelven para destruir el Reino Trébol.",
+    "media_type": "movie",
+    "tmdb_id": 812225
+  },
+  "tt3741700": {
+    "poster_path": "/yQ59NPwzHE2XlYwU2VwHF9Wb0IJ.jpg",
+    "backdrop_path": "/mzRJpkWPjXdXak0WCc8ZxVH4hug.jpg",
+    "title": "Godzilla: Rey de los Monstruos",
+    "overview_es": "Los criptozoólogos de la agencia Monarch se enfrentan a un grupo de enormes monstruos: Godzilla, Mothra, Rodan y el enemigo de la humanidad, King Ghidorah. Estas ancianas criaturas harán todo lo posible por sobrevivir, poniendo en riesgo la existencia del ser humano en el planeta.",
+    "media_type": "movie",
+    "tmdb_id": 373571
+  },
+  "tt6772418": {
+    "poster_path": "/fDLJ5vIeRL68cIHlob11w2pBzH0.jpg",
+    "backdrop_path": "/3AXR3AFTHdU38OR14jfcK8FjJ5H.jpg",
+    "title": "La Leyenda del Charro Negro",
+    "overview_es": "Conoce la historia del Charro Negro, el hombre que pasa las noches a caballo buscando a sus víctimas.  Después de liberar al Chupacabras, Leo San Juan, decide que es el momento de regresar junto con su hermano Nando a casa de su abuela. A mitad del camino, el Charro Negro logra confundir a Leo y por su culpa, una niña inocente es arrastrada al inframundo. Leo se ve obligado a reparar el daño. Sus amigos acudirán para intentar ayudarle y poder salir de allí cuanto antes. Pero no es casualidad que el Charro haya elegido involucrar a Leo, sus intenciones van más allá de conseguir un alma nueva.",
+    "media_type": "movie",
+    "tmdb_id": 494656
+  },
+  "tt14641788": {
+    "poster_path": "/hulB3uxIRzerZfjwXdKSKVn2orV.jpg",
+    "backdrop_path": "/rjlG7C5GZfXutoVoE3BJaYGUhk4.jpg",
+    "title": "Enola Holmes 2",
+    "overview_es": "Enola acepta su primer caso oficial. Para resolver el misterio de una chica desaparecida va a necesitar la ayuda de sus amigos... y de su hermano Sherlock.",
+    "media_type": "movie",
+    "tmdb_id": 829280
+  },
+  "tt7941892": {
+    "poster_path": "/qD6gLw5sopgUMWo3z4fMFUL8SMn.jpg",
+    "backdrop_path": "/wTnWJITy3qHsMrQIyNn6Ev8yIxS.jpg",
+    "title": "Ataque a los Titanes: El rugido del despertar",
+    "overview_es": "Eren Yeager y el resto del 104º Cuerpo de Entrenamiento ya pertenecen al Survey Corps. Están listos para enfrentarse a los Titanes otra vez, pero su preparación se ve interrumpida por la invasión del Wall Rose. El Survey Corps irá a salvar el muro y descubrirá más sobre los Titanes y sobre sus propios miembros. Tercera película de la saga, que recapitula los episodios del 26-37 contando el arco \"Enfrentamiento de Titanes\".",
+    "media_type": "movie",
+    "tmdb_id": 492999
   }
 }

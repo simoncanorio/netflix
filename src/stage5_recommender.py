@@ -1,11 +1,11 @@
 """
-ETAPA 5: Sistema Recomendador de Contenido Internacional (Cross-Border Affinity Engine v7.0).
-Mejoras clave v7.0:
-1. Caché binaria en disco (output/cache/) para arranque sub-segundo.
-2. Índice invertido O(1) de actores -> filas (elimina escaneos lineales O(N) de texto en tiempo real).
-3. Embeddings Semánticos Latentes (TruncatedSVD / LSA de 96 dimensiones) combinados con TF-IDF exacto.
-4. Diversificación Maximal Marginal Relevance (MMR) para evitar recomendaciones repetitivas / clones.
-5. Soporte de feedback explícito positivo (👍) y negativo (👎).
+ETAPA 5: Sistema Recomendador de Contenido Internacional (Cross-Border Affinity Engine v8.0).
+Mejoras clave v8.0:
+1. Doble Espacio Vectorial L2 Balanceado (Meta-TFIDF 100% cobertura + Sinopsis-TFIDF separado):
+   Elimina la asimetría de longitud entre los ~1,300 títulos con sinopsis cacheada y los ~65,000 títulos
+   del long-tail, garantizando norma unitaria idéntica en metadatos para todo el catálogo.
+2. Embeddings Semánticos Latentes (TruncatedSVD 96d) + Diversificación MMR.
+3. Índice invertido O(1) de actores -> filas y caché binaria sub-segundo en output/cache/.
 """
 
 from pathlib import Path
@@ -48,6 +48,14 @@ class CrossBorderRecommender:
         self.df = None
         self.tconst_to_idx: dict[str, int] = {}
         self.actor_to_row_indices: dict[str, np.ndarray] = {}
+        # Sub-espacio A: Metadatos estructurados (100% cobertura uniforme en los 66k títulos)
+        self.meta_vectorizer: TfidfVectorizer | None = None
+        self.meta_tfidf = None
+        # Sub-espacio B: Sinopsis NLP bilingüe (bonus semántico sin diluir norma de joyas no cacheadas)
+        self.syn_vectorizer: TfidfVectorizer | None = None
+        self.syn_tfidf = None
+        self.has_synopsis_mask: np.ndarray | None = None
+        # Alias compatible y Embeddings Latentes SVD 96d
         self.tfidf_matrix = None
         self.vectorizer = None
         self.svd_model: TruncatedSVD | None = None
@@ -60,13 +68,8 @@ class CrossBorderRecommender:
         has_cast = cast_p.exists()
         tmdb_cache_path = DATA_DIR / "tmdb_titles_cache.json"
 
-        sig_parts = [
-            str(self.path.stat().st_mtime_ns),
-            str(cast_p.stat().st_mtime_ns if has_cast else 0),
-            str(self.min_votes)
-        ]
-        sig = "_".join(sig_parts)
-        cache_file = CACHE_DIR / f"recommender_v7_{self.min_votes}.pkl"
+        sig = f"v8_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{self.min_votes}"
+        cache_file = CACHE_DIR / f"recommender_v8_{self.min_votes}.pkl"
 
         if use_disk_cache and cache_file.exists():
             try:
@@ -75,32 +78,28 @@ class CrossBorderRecommender:
                     self.df = cached["df"]
                     self.tconst_to_idx = cached["tconst_to_idx"]
                     self.actor_to_row_indices = cached["actor_to_row_indices"]
-                    self.vectorizer = cached["vectorizer"]
-                    self.tfidf_matrix = cached["tfidf_matrix"]
+                    self.meta_vectorizer = cached["meta_vectorizer"]
+                    self.meta_tfidf = cached["meta_tfidf"]
+                    self.syn_vectorizer = cached["syn_vectorizer"]
+                    self.syn_tfidf = cached["syn_tfidf"]
+                    self.has_synopsis_mask = cached["has_synopsis_mask"]
                     self.svd_model = cached["svd_model"]
                     self.lsa_matrix = cached["lsa_matrix"]
-                    print(f"[Etapa 5] Motor Híbrido v7 (TF-IDF + SVD 96d + Índice O(1)) cargado desde caché para {len(self.df):,} títulos.")
+                    self.tfidf_matrix = self.meta_tfidf
+                    self.vectorizer = self.meta_vectorizer
+                    print(f"[Etapa 5] Motor Híbrido v8 (Dual TF-IDF Balanceado + SVD 96d + O(1)) cargado desde caché ({len(self.df):,} títulos).")
                     return
             except Exception:
                 pass
 
-        print(f"\n[Etapa 5] Indexando motor recomendador v7 desde {self.path.name}...")
+        print(f"\n[Etapa 5] Indexando motor recomendador v8 (Dual L2 sin sesgo de cobertura) desde {self.path.name}...")
         con = duckdb.connect()
         if has_cast:
             query = f"""
             SELECT 
-                m.tconst,
-                m.primaryTitle,
-                m.titleType,
-                m.startYear,
-                m.runtimeMinutes,
-                m.genres,
-                m.domestic_region,
-                m.num_regiones,
-                m.bayesian_rating,
-                m.numVotes,
-                m.in_netflix_top10,
-                m.netflix_horas_vistas,
+                m.tconst, m.primaryTitle, m.titleType, m.startYear, m.runtimeMinutes,
+                m.genres, m.domestic_region, m.num_regiones, m.bayesian_rating, m.numVotes,
+                m.in_netflix_top10, m.netflix_horas_vistas,
                 COALESCE(c.actors_str, '') AS actors_str,
                 COALESCE(c.directors_str, '') AS directors_str
             FROM '{self.path.as_posix()}' m
@@ -122,9 +121,7 @@ class CrossBorderRecommender:
         self.df = con.execute(query).df().reset_index(drop=True)
         con.close()
         self.tconst_to_idx = dict(zip(self.df["tconst"], self.df.index))
-        print(f"  -> {len(self.df):,} títulos indexados para recomendaciones cross-border.")
 
-        # Construir índice invertido O(1): actor_lower -> np.ndarray de índices de fila
         inv_map: dict[str, list[int]] = {}
         for row_idx, raw_act in enumerate(self.df["actors_str"].tolist()):
             if raw_act:
@@ -134,73 +131,86 @@ class CrossBorderRecommender:
                         inv_map.setdefault(a_clean, []).append(row_idx)
         self.actor_to_row_indices = {k: np.array(v, dtype=np.int32) for k, v in inv_map.items()}
 
+        # 1. Sub-espacio A: Metadatos Estructurados Uniformes (presentes al 100% en las 66,408 obras)
+        actors_tokens = self.df["actors_str"].str.replace(", ", " ").str.replace(" ", "_")
+        directors_tokens = self.df["directors_str"].str.replace(", ", " ").str.replace(" ", "_")
+        decade_tokens = "dec_" + ((self.df["startYear"].fillna(2010).astype(int) // 10) * 10).astype(str)
+        runtime_tokens = np.where(self.df["runtimeMinutes"].fillna(100) < 95, "rt_short", "rt_standard")
+
+        meta_soup = (
+            (self.df["genres"].fillna("").str.replace(",", " ") + " ") * 2 +
+            self.df["titleType"].astype(str) + " " +
+            "orig_" + self.df["domestic_region"].astype(str) + " " +
+            decade_tokens + " " +
+            pd.Series(runtime_tokens) + " " +
+            actors_tokens.fillna("") + " " +
+            directors_tokens.fillna("")
+        )
+        self.meta_vectorizer = TfidfVectorizer(
+            ngram_range=(1, 2),
+            sublinear_tf=True,
+            max_features=30000,
+            norm="l2",
+            token_pattern=r"(?u)\b\w\w+\b"
+        )
+        self.meta_tfidf = self.meta_vectorizer.fit_transform(meta_soup)
+        self.tfidf_matrix = self.meta_tfidf
+        self.vectorizer = self.meta_vectorizer
+
+        # 2. Sub-espacio B: Sinopsis NLP separada (no diluye la norma L2 de los títulos sin sinopsis en caché)
         synopsis_map = {}
         if tmdb_cache_path.exists():
             try:
                 raw_cache = json.loads(tmdb_cache_path.read_text(encoding="utf-8"))
                 for tc, info in raw_cache.items():
-                    ov = info.get("overview_es") or info.get("overview") or ""
-                    if ov:
-                        synopsis_map[tc] = str(ov)
+                    if isinstance(info, dict):
+                        ov = info.get("overview_es") or info.get("overview") or ""
+                        if ov:
+                            synopsis_map[tc] = str(ov)
             except Exception:
                 pass
 
-        self.df["synopsis_text"] = self.df["tconst"].map(synopsis_map).fillna("")
-        actors_tokens = self.df["actors_str"].str.replace(", ", " ").str.replace(" ", "_")
-        directors_tokens = self.df["directors_str"].str.replace(", ", " ").str.replace(" ", "_")
-        decade_tokens = "dec_" + ((self.df["startYear"].fillna(2010).astype(int) // 10) * 10).astype(str)
-
-        self.df["metadata_soup"] = (
-            (self.df["genres"].fillna("").str.replace(",", " ") + " ") * 2 +
-            self.df["titleType"].astype(str) + " " +
-            "orig_" + self.df["domestic_region"].astype(str) + " " +
-            decade_tokens + " " +
-            actors_tokens.fillna("") + " " +
-            directors_tokens.fillna("") + " " +
-            self.df["synopsis_text"]
-        )
-
-        self.vectorizer = TfidfVectorizer(
+        syn_series = self.df["tconst"].map(synopsis_map).fillna("")
+        self.has_synopsis_mask = (syn_series.str.len() > 15).values
+        self.syn_vectorizer = TfidfVectorizer(
             stop_words=BILINGUAL_STOP_WORDS,
             ngram_range=(1, 2),
             sublinear_tf=True,
-            max_features=35000,
+            max_features=12000,
+            norm="l2",
             token_pattern=r"(?u)\b\w\w+\b"
         )
-        self.tfidf_matrix = self.vectorizer.fit_transform(self.df["metadata_soup"])
+        self.syn_tfidf = self.syn_vectorizer.fit_transform(
+            syn_series + " " + self.df["genres"].fillna("").str.replace(",", " ")
+        )
 
-        # Reducción dimensional semántica latente (LSA / TruncatedSVD de 96 dimensiones en float32)
-        n_comp = min(96, max(16, self.tfidf_matrix.shape[1] - 2))
+        # 3. Embeddings Latentes SVD 96d sobre el espacio uniforme para similitud conceptual y MMR
+        n_comp = min(96, max(16, self.meta_tfidf.shape[1] - 2))
         self.svd_model = TruncatedSVD(n_components=n_comp, random_state=42)
-        lsa_raw = self.svd_model.fit_transform(self.tfidf_matrix).astype(np.float32)
+        lsa_raw = self.svd_model.fit_transform(self.meta_tfidf).astype(np.float32)
         self.lsa_matrix = normalize(lsa_raw, norm="l2", axis=1)
 
-        # Liberar columnas intermedias pesadas de texto tras indexar
-        self.df.drop(columns=["metadata_soup", "synopsis_text"], inplace=True, errors="ignore")
-        print(f"  -> Matriz TF-IDF + Embeddings Latentes SVD ({n_comp}d) + Índice O(1) ({len(self.actor_to_row_indices):,} actores) listos.")
+        print(f"  -> Dual TF-IDF (Meta {self.meta_tfidf.shape[1]:,} cols 100% uniforme + Sinopsis {int(self.has_synopsis_mask.sum()):,} obras) + SVD ({n_comp}d) listos.")
 
         if use_disk_cache:
             try:
-                payload = {
+                cache_file.write_bytes(pickle.dumps({
                     "sig": sig,
                     "df": self.df,
                     "tconst_to_idx": self.tconst_to_idx,
                     "actor_to_row_indices": self.actor_to_row_indices,
-                    "vectorizer": self.vectorizer,
-                    "tfidf_matrix": self.tfidf_matrix,
+                    "meta_vectorizer": self.meta_vectorizer,
+                    "meta_tfidf": self.meta_tfidf,
+                    "syn_vectorizer": self.syn_vectorizer,
+                    "syn_tfidf": self.syn_tfidf,
+                    "has_synopsis_mask": self.has_synopsis_mask,
                     "svd_model": self.svd_model,
                     "lsa_matrix": self.lsa_matrix
-                }
-                cache_file.write_bytes(pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL))
+                }, protocol=pickle.HIGHEST_PROTOCOL))
             except Exception:
                 pass
 
     def _apply_mmr_diversification(self, final_scores: np.ndarray, top_k: int, lambda_param: float = 0.80) -> list[int]:
-        """
-        Maximal Marginal Relevance (MMR): selecciona iterativamente títulos que maximizan
-        lambda * Relevancia(i) - (1 - lambda) * max_similitud_latente(i, seleccionados),
-        evitando listas monótonas o clones repetidos.
-        """
         pool_size = min(len(final_scores), max(top_k * 3, 45))
         cand_indices = np.argsort(final_scores)[::-1][:pool_size]
         cand_indices_valid = [int(idx) for idx in cand_indices if final_scores[idx] > -100.0]
@@ -209,12 +219,8 @@ class CrossBorderRecommender:
 
         cand_arr = np.array(cand_indices_valid, dtype=np.int32)
         rel_scores = final_scores[cand_arr].astype(np.float32)
-        # Normalizar relevancia a [0, 1] dentro del pool candidato para una escala estable con coseno LSA
         r_min, r_max = float(rel_scores.min()), float(rel_scores.max())
-        if r_max - r_min > 1e-6:
-            rel_norm = (rel_scores - r_min) / (r_max - r_min)
-        else:
-            rel_norm = np.ones_like(rel_scores)
+        rel_norm = (rel_scores - r_min) / (r_max - r_min) if (r_max - r_min > 1e-6) else np.ones_like(rel_scores)
 
         cand_vecs = self.lsa_matrix[cand_arr]
         selected_local = [0]
@@ -222,10 +228,7 @@ class CrossBorderRecommender:
 
         while len(selected_local) < top_k and remaining:
             rem_list = list(remaining)
-            sel_vecs = cand_vecs[selected_local]
-            rem_vecs = cand_vecs[rem_list]
-            # Similitud máxima de cada candidato restante contra los ya elegidos
-            sim_to_selected = np.max(rem_vecs @ sel_vecs.T, axis=1)
+            sim_to_selected = np.max(cand_vecs[rem_list] @ cand_vecs[selected_local].T, axis=1)
             mmr_vals = lambda_param * rel_norm[rem_list] - (1.0 - lambda_param) * sim_to_selected
             best_pos = rem_list[int(np.argmax(mmr_vals))]
             selected_local.append(best_pos)
@@ -234,13 +237,11 @@ class CrossBorderRecommender:
         return [int(cand_arr[i]) for i in selected_local]
 
     def recommend(self, query_title: str, top_k: int = 5, force_cross_border: bool = True, diversify_mmr: bool = True) -> pd.DataFrame:
-        """Recomienda contrapartes internacionales combinando TF-IDF exacto + Embeddings Latentes SVD + MMR."""
         q_clean = query_title.strip().lower()
         exact_matches = self.df[self.df["primaryTitle"].str.lower() == q_clean]
         matches = exact_matches if not exact_matches.empty else self.df[
             self.df["primaryTitle"].str.contains(query_title, case=False, na=False, regex=False)
         ]
-
         if matches.empty:
             return pd.DataFrame()
 
@@ -249,12 +250,19 @@ class CrossBorderRecommender:
         source_country_code = seed["domestic_region"]
         source_country_full = formatear_pais(source_country_code)
 
-        exact_sim = cosine_similarity(self.tfidf_matrix[seed_idx], self.tfidf_matrix).flatten()
-        if self.lsa_matrix is not None:
-            latent_sim = np.clip(self.lsa_matrix @ self.lsa_matrix[seed_idx], 0.0, 1.0)
-            sim_scores = 0.68 * exact_sim + 0.32 * latent_sim
+        meta_sim = cosine_similarity(self.meta_tfidf[seed_idx], self.meta_tfidf).flatten()
+        latent_sim = np.clip(self.lsa_matrix @ self.lsa_matrix[seed_idx], 0.0, 1.0) if self.lsa_matrix is not None else meta_sim
+
+        # Si el título semilla tiene sinopsis real, sumar similitud de trama únicamente entre pares con sinopsis sin castigar al resto
+        if self.has_synopsis_mask is not None and self.has_synopsis_mask[seed_idx]:
+            syn_sim = cosine_similarity(self.syn_tfidf[seed_idx], self.syn_tfidf).flatten()
+            sim_scores = np.where(
+                self.has_synopsis_mask,
+                0.55 * meta_sim + 0.25 * latent_sim + 0.20 * syn_sim,
+                0.70 * meta_sim + 0.30 * latent_sim
+            )
         else:
-            sim_scores = exact_sim
+            sim_scores = 0.70 * meta_sim + 0.30 * latent_sim
 
         if force_cross_border:
             same_country_mask = (self.df["domestic_region"] == source_country_code).values
@@ -262,11 +270,11 @@ class CrossBorderRecommender:
 
         sim_scores[seed_idx] = 0.0
         reach_factor = np.minimum(self.df["num_regiones"].values / 15.0, 1.0)
-        netflix_boost = np.where(self.df["in_netflix_top10"] == 1, 0.05, 0.0)
+        netflix_boost = np.where(self.df["in_netflix_top10"] == 1, 0.04, 0.0)
 
         final_scores = (
             0.52 * sim_scores +
-            0.33 * (self.df["bayesian_rating"].values / 10.0) +
+            0.34 * (self.df["bayesian_rating"].values / 10.0) +
             0.10 * reach_factor +
             netflix_boost
         )
@@ -288,9 +296,6 @@ class CrossBorderRecommender:
         return rec_df
 
     def recommend_by_profile(self, user_profile: dict, top_k: int = 10, only_hidden_gems: bool = False, diversify_mmr: bool = True) -> pd.DataFrame:
-        """
-        Recomienda títulos en < 5ms usando TF-IDF + Embeddings SVD + Índice O(1) de Grafo de Actores + MMR.
-        """
         genres_profile = user_profile.get("genres", {})
         countries_profile = user_profile.get("countries", {})
         actors_profile = user_profile.get("actors", {})
@@ -306,24 +311,18 @@ class CrossBorderRecommender:
 
         query_tokens = []
         for g, w in sorted(pos_genres.items(), key=lambda x: x[1], reverse=True)[:5]:
-            repeat = max(1, min(int(round(w)), 5))
-            query_tokens.append((f"{g} ") * repeat)
-
+            query_tokens.append((f"{g} ") * max(1, min(int(round(w)), 5)))
         for c, w in sorted(pos_countries.items(), key=lambda x: x[1], reverse=True)[:3]:
-            repeat = max(1, min(int(round(w)), 4))
-            query_tokens.append((f"orig_{c} ") * repeat)
-
+            query_tokens.append((f"orig_{c} ") * max(1, min(int(round(w)), 4)))
         for a, w in sorted(pos_actors.items(), key=lambda x: x[1], reverse=True)[:4]:
-            repeat = max(1, min(int(round(w / 2.5)), 4))
-            query_tokens.append((f"{a.replace(' ', '_')} ") * repeat)
-
+            query_tokens.append((f"{a.replace(' ', '_')} ") * max(1, min(int(round(w / 2.5)), 4)))
         for co_a in list(suggested_co_actors.keys())[:3]:
             query_tokens.append(f"{co_a.replace(' ', '_')} ")
 
         profile_query = " ".join(query_tokens).strip() or "Drama Crime Thriller"
 
-        user_vec = self.vectorizer.transform([profile_query])
-        exact_sim = cosine_similarity(user_vec, self.tfidf_matrix).flatten()
+        user_vec = self.meta_vectorizer.transform([profile_query])
+        meta_sim = cosine_similarity(user_vec, self.meta_tfidf).flatten()
 
         if self.svd_model is not None and self.lsa_matrix is not None:
             user_lsa = self.svd_model.transform(user_vec).astype(np.float32)
@@ -331,13 +330,12 @@ class CrossBorderRecommender:
             if norm_val > 1e-6:
                 user_lsa = (user_lsa / norm_val).flatten()
                 latent_sim = np.clip(self.lsa_matrix @ user_lsa, 0.0, 1.0)
-                sim_scores = 0.70 * exact_sim + 0.30 * latent_sim
+                sim_scores = 0.72 * meta_sim + 0.28 * latent_sim
             else:
-                sim_scores = exact_sim
+                sim_scores = meta_sim
         else:
-            sim_scores = exact_sim
+            sim_scores = meta_sim
 
-        # Boost instantáneo O(1) mediante índice invertido de actores directos (1-hop) y co-estrellas (2-hop)
         actor_boost = np.zeros(len(self.df), dtype=np.float32)
         if pos_actors:
             for actor_name, weight in sorted(pos_actors.items(), key=lambda x: x[1], reverse=True)[:6]:
@@ -365,19 +363,19 @@ class CrossBorderRecommender:
         if only_hidden_gems:
             gem_mask = (self.df["bayesian_rating"] >= 6.8) & (self.df["numVotes"] <= 80_000)
             final_scores = (
-                0.35 * sim_scores +
+                0.36 * sim_scores +
                 0.40 * (self.df["bayesian_rating"].values / 10.0) +
-                0.15 * actor_boost +
+                0.14 * actor_boost +
                 0.10 * np.where(gem_mask, 0.20, 0.0) -
                 neg_penalty
             )
             final_scores[~gem_mask] *= 0.1
         else:
             reach_factor = np.minimum(self.df["num_regiones"].values / 15.0, 1.0)
-            netflix_boost = np.where(self.df["in_netflix_top10"] == 1, 0.05, 0.0)
+            netflix_boost = np.where(self.df["in_netflix_top10"] == 1, 0.04, 0.0)
             final_scores = (
                 0.42 * sim_scores +
-                0.30 * (self.df["bayesian_rating"].values / 10.0) +
+                0.31 * (self.df["bayesian_rating"].values / 10.0) +
                 0.18 * actor_boost +
                 0.05 * reach_factor +
                 netflix_boost -
@@ -431,15 +429,15 @@ class CrossBorderRecommender:
             elif matched_graph_actor:
                 explanations.append(f"🕸️ Red de {via_fav_actor}: actúa {matched_graph_actor}")
             elif only_hidden_gems:
-                if top_country_name and top_country_name != "Desconocido":
-                    explanations.append(f"💎 Joya oculta afín a {top_country_name}")
-                else:
-                    explanations.append(f"💎 Joya escondida crítica en {top_genre_es}")
+                explanations.append(
+                    f"💎 Joya oculta afín a {top_country_name}" if (top_country_name and top_country_name != "Desconocido")
+                    else f"💎 Joya escondida crítica en {top_genre_es}"
+                )
             else:
-                if top_country_name and top_country_name != "Desconocido":
-                    explanations.append(f"Porque exploraste {top_genre_es} de {top_country_name}")
-                else:
-                    explanations.append(f"Afinidad semántica SVD + {top_genre_es}")
+                explanations.append(
+                    f"Porque exploraste {top_genre_es} de {top_country_name}" if (top_country_name and top_country_name != "Desconocido")
+                    else f"Afinidad semántica SVD + {top_genre_es}"
+                )
 
         rec_df["explanation"] = explanations
         return rec_df

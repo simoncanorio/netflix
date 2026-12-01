@@ -1,93 +1,128 @@
 {
   "causal_dubbing": {
-    "method": "Coarsened Exact Matching (País + Género + Lustro + Nivel de Votos + Calidad)",
-    "matched_treated_titles": 1331,
-    "matched_control_titles": 9060,
+    "method": "Pre-Treatment Coarsened Exact Matching (País + Género + Lustro + Formato + Metraje + Reputación Ex-Ante del Director)",
+    "proxy_note": "num_idiomas >= 4 en title.akas mide Localización Internacional Multi-Idioma (proxy de doblaje/subtitulado comercial)",
+    "post_treatment_free": true,
+    "matched_treated_titles": 1697,
+    "matched_control_titles": 12740,
     "naive_diff_regions": 14.46,
     "naive_multiplier": 3.07,
-    "causal_att_regions": 6.9,
+    "causal_att_regions": 12.02,
     "causal_ci95": [
-      6.26,
-      7.55
+      10.89,
+      13.16
     ],
-    "causal_multiplier": 1.6,
-    "t_stat": 20.99,
+    "causal_multiplier": 2.28,
+    "t_stat": 20.82,
     "p_value_str": "< 0.0001",
-    "confounding_explained_pct": 52.3,
+    "confounding_explained_pct": 16.9,
     "by_country": [
       {
-        "codigo_pais": "FR",
-        "pais": "FR - Francia",
-        "base_sin_doblaje_matched": 5.0,
-        "att_regiones_extra": 24.0,
-        "multiplicador_causal_neto": 5.8,
+        "codigo_pais": "AR",
+        "pais": "AR - Argentina",
+        "base_sin_localizar_matched": 1.0,
+        "att_regiones_extra": 54.0,
+        "multiplicador_causal_neto": 55.0,
         "titulos_emparejados": 1
-      },
-      {
-        "codigo_pais": "DE",
-        "pais": "DE - Alemania",
-        "base_sin_doblaje_matched": 3.9,
-        "att_regiones_extra": 20.6,
-        "multiplicador_causal_neto": 6.28,
-        "titulos_emparejados": 2
-      },
-      {
-        "codigo_pais": "IT",
-        "pais": "IT - Italia",
-        "base_sin_doblaje_matched": 2.5,
-        "att_regiones_extra": 12.01,
-        "multiplicador_causal_neto": 5.81,
-        "titulos_emparejados": 4
       },
       {
         "codigo_pais": "ES",
         "pais": "ES - España",
-        "base_sin_doblaje_matched": 3.0,
-        "att_regiones_extra": 10.0,
-        "multiplicador_causal_neto": 4.33,
-        "titulos_emparejados": 1
+        "base_sin_localizar_matched": 3.4,
+        "att_regiones_extra": 34.06,
+        "multiplicador_causal_neto": 11.15,
+        "titulos_emparejados": 12
       },
       {
         "codigo_pais": "JP",
         "pais": "JP - Japón",
-        "base_sin_doblaje_matched": 21.0,
-        "att_regiones_extra": 9.0,
-        "multiplicador_causal_neto": 1.43,
+        "base_sin_localizar_matched": 5.4,
+        "att_regiones_extra": 30.38,
+        "multiplicador_causal_neto": 6.66,
+        "titulos_emparejados": 8
+      },
+      {
+        "codigo_pais": "FR",
+        "pais": "FR - Francia",
+        "base_sin_localizar_matched": 5.0,
+        "att_regiones_extra": 30.25,
+        "multiplicador_causal_neto": 7.01,
+        "titulos_emparejados": 14
+      },
+      {
+        "codigo_pais": "DK",
+        "pais": "DK - Dinamarca",
+        "base_sin_localizar_matched": 9.9,
+        "att_regiones_extra": 29.11,
+        "multiplicador_causal_neto": 3.94,
+        "titulos_emparejados": 7
+      },
+      {
+        "codigo_pais": "DE",
+        "pais": "DE - Alemania",
+        "base_sin_localizar_matched": 3.3,
+        "att_regiones_extra": 28.89,
+        "multiplicador_causal_neto": 9.68,
+        "titulos_emparejados": 9
+      },
+      {
+        "codigo_pais": "BR",
+        "pais": "BR - Brasil",
+        "base_sin_localizar_matched": 3.8,
+        "att_regiones_extra": 25.33,
+        "multiplicador_causal_neto": 7.64,
+        "titulos_emparejados": 7
+      },
+      {
+        "codigo_pais": "NO",
+        "pais": "NO - Noruega",
+        "base_sin_localizar_matched": 2.0,
+        "att_regiones_extra": 25.0,
+        "multiplicador_causal_neto": 13.5,
         "titulos_emparejados": 1
       },
       {
         "codigo_pais": "KR",
         "pais": "KR - Corea del Sur",
-        "base_sin_doblaje_matched": 16.6,
-        "att_regiones_extra": 7.78,
-        "multiplicador_causal_neto": 1.47,
-        "titulos_emparejados": 9
+        "base_sin_localizar_matched": 9.6,
+        "att_regiones_extra": 22.56,
+        "multiplicador_causal_neto": 3.35,
+        "titulos_emparejados": 22
       },
       {
-        "codigo_pais": "TR",
-        "pais": "TR - Turquía",
-        "base_sin_doblaje_matched": 6.7,
-        "att_regiones_extra": 3.62,
-        "multiplicador_causal_neto": 1.54,
-        "titulos_emparejados": 168
+        "codigo_pais": "IT",
+        "pais": "IT - Italia",
+        "base_sin_localizar_matched": 3.9,
+        "att_regiones_extra": 20.93,
+        "multiplicador_causal_neto": 6.41,
+        "titulos_emparejados": 5
       },
       {
         "codigo_pais": "IN",
         "pais": "IN - India",
-        "base_sin_doblaje_matched": 12.2,
-        "att_regiones_extra": 2.75,
-        "multiplicador_causal_neto": 1.22,
-        "titulos_emparejados": 34
+        "base_sin_localizar_matched": 6.1,
+        "att_regiones_extra": 13.23,
+        "multiplicador_causal_neto": 3.17,
+        "titulos_emparejados": 74
       },
       {
-        "codigo_pais": "BR",
-        "pais": "BR - Brasil",
-        "base_sin_doblaje_matched": 8.7,
-        "att_regiones_extra": 1.33,
-        "multiplicador_causal_neto": 1.15,
-        "titulos_emparejados": 1
+        "codigo_pais": "TR",
+        "pais": "TR - Turquía",
+        "base_sin_localizar_matched": 6.5,
+        "att_regiones_extra": 3.99,
+        "multiplicador_causal_neto": 1.61,
+        "titulos_emparejados": 172
       }
     ]
+  },
+  "window_sensitivity_2021_2024": {
+    "spearman_rank_correlation": 0.802,
+    "top3_strict_2021_2024": [
+      "KR - Corea del Sur",
+      "IN - India",
+      "AU - Australia"
+    ],
+    "conclusion": "Alta robustez temporal (ρ = 0.802): restringir al período 2021-2024 del tracker Top 10 conserva los líderes."
   },
   "genre_specialization": {
     "countries_codes": [

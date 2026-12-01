@@ -70,6 +70,9 @@ let STATE = {
 // 1. INICIALIZACIÓN
 // ==============================================================================
 document.addEventListener("DOMContentLoaded", () => {
+  if (typeof initAccessibilityAndTouchEnhancements === "function") {
+    initAccessibilityAndTouchEnhancements();
+  }
   updateMyListBadge();
   initNavbar();
   initProfileSwitcher();
@@ -591,6 +594,10 @@ function createMovieCard(movie, subtleEnter = false, rankNum = null) {
       e.stopPropagation();
       dismissDislikedTitleEverywhere(movie);
     };
+  }
+
+  if (typeof observeCardForBanditImpressions === "function") {
+    observeCardForBanditImpressions(card, movie);
   }
 
   return card;
@@ -1370,7 +1377,7 @@ async function loadBusinessSection() {
     }
     renderQuadrantScatterPlotly(data.ranking, data.global_benchmark);
     renderDubbingBarPlotly(data.ranking);
-    renderCausalDubbingBox(data.causal_dubbing);
+    renderCausalDubbingBox(data.causal_dubbing, data.window_sensitivity_2021_2024);
     renderCountryGenreHeatmapPlotly(data.genre_specialization, data.ranking);
     renderHistoryErasPlotly(data.tech_eras_history || []);
 
@@ -2489,18 +2496,21 @@ function initHomeMoodBar() {
   });
 }
 
-function renderCausalDubbingBox(causal) {
+function renderCausalDubbingBox(causal, winSens) {
   const box = document.getElementById("causal-dubbing-box");
   if (!box || !causal || !causal.causal_att_regions) return;
   const ci = causal.causal_ci95 || [6.2, 7.5];
+  const rhoTxt = (winSens && winSens.spearman_rank_correlation)
+    ? ` • Robustez ventana 2021–2024: <strong>&rho; = ${winSens.spearman_rank_correlation}</strong>`
+    : "";
   box.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
-      <strong style="color:#46d369;">🧪 Prueba Causal (Coarsened Exact Matching • Control de Fama Previa):</strong>
+      <strong style="color:#46d369;">🧪 Inferencia Causal Pre-Tratamiento (CEM sin sesgo post-estreno):</strong>
       <span style="background:#1c3b27; color:#7ef29d; padding:1px 7px; border-radius:4px; font-weight:800; font-size:10.5px;">p ${causal.p_value_str} (t = ${causal.t_stat})</span>
     </div>
     <div>
-      Emparejando <strong>${Number(causal.matched_treated_titles).toLocaleString()}</strong> títulos doblados contra <strong>${Number(causal.matched_control_titles).toLocaleString()}</strong> controles idénticos en país, género, época y votos:
-      el <strong>Efecto Causal Puro (ATT)</strong> suma <strong style="color:#fff;">+${causal.causal_att_regions} países extra</strong> (IC 95%: [${ci[0]}, ${ci[1]}], <strong>${causal.causal_multiplier}x</strong> neto), aislando el ${causal.confounding_explained_pct}% de sesgo por fama previa.
+      Controlando por país, género, época, formato, metraje y <strong>reputación ex-ante del director</strong> (${Number(causal.matched_treated_titles).toLocaleString()} tratados vs. ${Number(causal.matched_control_titles).toLocaleString()} controles):
+      el <strong>Efecto Causal Puro (ATT)</strong> de localizar a &ge;4 idiomas suma <strong style="color:#fff;">+${causal.causal_att_regions} países</strong> (IC 95%: [${ci[0]}, ${ci[1]}], <strong>${causal.causal_multiplier}x</strong>)${rhoTxt}.
     </div>
   `;
 }
