@@ -88,10 +88,32 @@ def build_dynamic_potential_countries(con) -> dict:
 
     flagship_map = causal_genre_data.get("genre_specialization", {}).get("flagship_by_country", {})
 
+    ml_scores_p = BASE_DIR / "output" / "parquet" / "country_ml_greenlight_scores.parquet"
+    ml_map = {}
+    if ml_scores_p.exists():
+        try:
+            df_ml = con.execute(f"SELECT * FROM '{ml_scores_p.as_posix()}'").df()
+            ml_map = {str(r["codigo_pais"]): r for _, r in df_ml.iterrows()}
+        except Exception:
+            ml_map = {}
+
+    ml_report_file = REPORTS_DIR / "investment_ml_metrics.json"
+    ml_report_data = {}
+    if ml_report_file.exists():
+        try:
+            ml_report_data = json.loads(ml_report_file.read_text(encoding="utf-8"))
+        except Exception:
+            ml_report_data = {}
+
     ranking = df_hubs.to_dict(orient="records")
     for r in ranking:
         code = r.get("codigo_pais", "")
         r["iso3"] = obtener_iso3(code)
+        ml_info = ml_map.get(code, {})
+        r["ml_investment_score"] = float(ml_info.get("ml_investment_recommendation_score") or 0.0)
+        r["ml_pred_success_pct"] = float(ml_info.get("pred_p_exito_media_pct") or 0.0)
+        r["ml_pred_intl_pct"] = float(ml_info.get("pred_p_intl_media_pct") or 0.0)
+        r["ml_pred_joint_hit_pct"] = float(ml_info.get("pred_exito_intl_conjunto_pct") or 0.0)
         bayes_norm = max(0.0, min(1.0, (float(r.get("rating_bayesiano_medio", 6.5)) - 5.8) / 1.5))
         reach_norm = max(0.0, min(1.0, float(r.get("promedio_regiones", 5.0)) / 25.0))
         hours_norm = max(0.0, min(1.0, float(r.get("millones_horas_netflix", 0.0)) / 2500.0))
@@ -227,6 +249,7 @@ def build_dynamic_potential_countries(con) -> dict:
         "causal_dubbing": causal_genre_data.get("causal_dubbing", {}),
         "window_sensitivity_2021_2024": causal_genre_data.get("window_sensitivity_2021_2024", {}),
         "genre_specialization": causal_genre_data.get("genre_specialization", {}),
+        "ml_investment_models": ml_report_data.get("stage4_selected_champions", {}),
         "global_benchmark": {
             "rating_bayesiano": bench_bayes,
             "promedio_regiones": bench_reach,

@@ -2,6 +2,8 @@
 
 Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus algoritmos matemáticos, econométricos y de Filtrado Colaborativo Real sin sesgos ni trampas metodológicas, y cómo usar la plataforma web.
 
+> 📐 **¿Buscás el detalle matemático profundo, fórmulas, tablas comparativas `XGBoost` vs. `LightGBM` vs. `Random Forest` vs. `Regresión Logística`, tratamiento de outliers y curvas `PR-AUC`?** Consultá **[`MODELOS_IA_Y_METRICAS_DETALLADAS.md`](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**.
+
 ---
 
 ## 1. ¿Cuál es el objetivo del proyecto? (En pocas palabras)

@@ -9,6 +9,7 @@ Plataforma interactiva estilo Netflix y pipeline reproducible de 7 etapas diseñ
 2. **IA Híbrida con Filtrado Colaborativo Real (`MovieLens`) & Grafo de Talentos:** *¿Cómo recomendar cine y series internacionales en <5 ms combinando patrones reales de consumo humano (MovieLens SVD 64d) + Dual L2 TF-IDF + SVD Semántico 96d + Grafo de 66.030 Actores y 99,14% de Directores Reales, validado sobre 400 usuarios humanos reales con partición temporal sin fuga (`9,5x` Recall@10 y `14,4x` NDCG@10 vs. baseline de géneros)?*
 
 👉 **[Leer la Guía Completa Explicada de Forma Sencilla (`DOCUMENTACION_SISTEMA_NETFLIX.md`)](DOCUMENTACION_SISTEMA_NETFLIX.md)**
+👉 **[Leer el Whitepaper Técnico Exhaustivo de Modelos ML, Curvas PR-AUC y Métricas (`MODELOS_IA_Y_METRICAS_DETALLADAS.md`)](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**
 
 ---
 

@@ -197,6 +197,39 @@ class TestNetflixSystem(unittest.TestCase):
         dash_html = OUTPUT_DIR / "dashboard_netflix.html"
         self.assertTrue(dash_html.exists() and dash_html.stat().st_size > 10000)
 
+    def test_11_dual_ml_investment_pipeline_leakage_free_and_pr_auc(self):
+        """Verifica el Pipeline ML Dual (70/15/15 sin fuga, outliers en Train, XGBoost/LightGBM PR-AUC y gráficos Test)."""
+        ml_metrics_path = REPORTS_DIR / "investment_ml_metrics.json"
+        self.assertTrue(ml_metrics_path.exists())
+        ml = json.loads(ml_metrics_path.read_text(encoding="utf-8"))
+
+        # 1. Ninguna variable post-estreno permitida y proporción estratificada exacta 70/15/15
+        self.assertIn("bayesian_rating", ml["forbidden_post_release_columns_dropped"])
+        self.assertIn("num_regiones", ml["forbidden_post_release_columns_dropped"])
+        split = ml["stratified_split"]
+        total_n = split["total_corpus_2015_2023"]
+        self.assertAlmostEqual(split["train_70_pct_rows"] / total_n, 0.70, places=2)
+        self.assertAlmostEqual(split["validation_15_pct_rows"] / total_n, 0.15, places=2)
+        self.assertAlmostEqual(split["test_15_pct_rows"] / total_n, 0.15, places=2)
+
+        # 2. El tratamiento diferenciado de outliers en Train mejora PR-AUC y reduce Log-Loss en Validation
+        ablation = ml["stage2_outlier_treatment_validation_ablation"]
+        self.assertGreater(ablation["with_outlier_treatment"]["pr_auc"], ablation["without_outlier_treatment"]["pr_auc"])
+        self.assertLess(ablation["with_outlier_treatment"]["log_loss"], ablation["without_outlier_treatment"]["log_loss"])
+
+        # 3. Campeones en Test superan ampliamente la prevalencia base en PR-AUC y logran alta correlación por país
+        m1_test = ml["stage4_selected_champions"]["model_1_success"]["test_final_metrics"]
+        m2_test = ml["stage4_selected_champions"]["model_2_internationalization"]["test_final_metrics"]
+        self.assertGreater(m1_test["pr_auc"], 0.45)
+        self.assertGreater(m2_test["pr_auc"], 0.78)
+        self.assertGreaterEqual(ml["country_investment_engine_test_contrast"]["spearman_predicted_vs_real_in_test"], 0.75)
+
+        for fig_rel in ml["generated_figures"]:
+            self.assertTrue((BASE_DIR / fig_rel).exists())
+
+        api_ml = server.get_investment_ml_metrics()
+        self.assertIn("stage4_selected_champions", api_ml)
+
 
 if __name__ == "__main__":
     unittest.main()

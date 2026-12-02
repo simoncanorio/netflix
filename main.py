@@ -25,6 +25,7 @@ from src.stage5_recommender import run_stage5
 from src.audit_budgets_and_bias import run_financial_and_bias_audit
 from src.causal_and_genre_analytics import run_causal_and_genre_analytics
 from src.evaluate_recommender import run_offline_recommender_benchmark
+from src.investment_ml_model import run_investment_ml_pipeline
 
 
 def main():
@@ -66,8 +67,9 @@ def main():
         run_causal_and_genre_analytics()
 
     if run_all or args.stage == 7:
-        print("\n>>> ETAPA 7: Evaluación Cuantitativa Offline Sin Circularidad (Cohortes Autor Held-Out)")
+        print("\n>>> ETAPA 7: Evaluación Usuarios Reales MovieLens + Pipeline ML Dual de Inversión (Éxito, Internacionalización y Países)")
         run_offline_recommender_benchmark()
+        run_investment_ml_pipeline()
 
     t_total = time.time() - t_start
     print("\n" + "=" * 78)

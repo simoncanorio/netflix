@@ -1,0 +1,666 @@
+{
+  "methodology_version": "v10.0 — Dual Classification (Success + Internationalization) & Risk-Adjusted Country Engine",
+  "forbidden_post_release_columns_dropped": [
+    "averageRating",
+    "bayesian_rating",
+    "numVotes",
+    "num_regiones",
+    "regiones_str",
+    "num_idiomas",
+    "in_netflix_top10",
+    "netflix_horas_vistas",
+    "netflix_semanas_top10",
+    "netflix_paises_alcanzados",
+    "netflix_categoria"
+  ],
+  "stratified_split": {
+    "total_corpus_2015_2023": 53393,
+    "train_70_pct_rows": 37375,
+    "validation_15_pct_rows": 8009,
+    "test_15_pct_rows": 8009,
+    "y_success_prevalence_pct": {
+      "train": 14.77,
+      "validation": 14.77,
+      "test": 14.77
+    },
+    "y_intl_prevalence_pct": {
+      "train": 33.08,
+      "validation": 33.09,
+      "test": 33.06
+    }
+  },
+  "stage2_outliers_train_diagnostics": [
+    {
+      "variable": "runtimeMinutes",
+      "train_non_null": 35570,
+      "train_nulls": 1805,
+      "min_train": 1.0,
+      "median_train": 93.0,
+      "max_train": 1611.0,
+      "iqr_bounds": [
+        38.0,
+        150.0
+      ],
+      "iqr_outliers_count": 2195,
+      "iqr_outliers_pct": 6.17,
+      "zscore_gt3_count": 152,
+      "zscore_gt3_pct": 0.43,
+      "outlier_nature": "Error de Carga + Cola Derecha (Cortos/Telenovelas mal cargadas en IMDb: 1 a 43.200 min)",
+      "applied_strategy": "Anomalías (<20m o >300m) -> NaN + Imputación Mediana + Winsorización IQR"
+    },
+    {
+      "variable": "est_budget_usd2024_m",
+      "train_non_null": 37375,
+      "train_nulls": 0,
+      "min_train": 0.33,
+      "median_train": 16.23,
+      "max_train": 412.09,
+      "iqr_bounds": [
+        -17.7,
+        45.82
+      ],
+      "iqr_outliers_count": 13,
+      "iqr_outliers_pct": 0.03,
+      "zscore_gt3_count": 14,
+      "zscore_gt3_pct": 0.04,
+      "outlier_nature": "Extremo Real de Negocio (Blockbusters de estudio hasta USD 250M+ en USD 2024)",
+      "applied_strategy": "Conservar fila + Winsorización p99.5 + Transformación log1p + RobustScaler"
+    },
+    {
+      "variable": "dir_prior_titles",
+      "train_non_null": 37375,
+      "train_nulls": 0,
+      "min_train": 0.0,
+      "median_train": 1.0,
+      "max_train": 89.0,
+      "iqr_bounds": [
+        -4.5,
+        7.5
+      ],
+      "iqr_outliers_count": 2920,
+      "iqr_outliers_pct": 7.81,
+      "zscore_gt3_count": 629,
+      "zscore_gt3_pct": 1.68,
+      "outlier_nature": "Extremo Real de Carrera (Directores prolíficos con decenas de obras previas)",
+      "applied_strategy": "Conservar fila + Winsorización p99.5 + Transformación log1p + RobustScaler"
+    },
+    {
+      "variable": "cast_prior_max_titles",
+      "train_non_null": 37375,
+      "train_nulls": 0,
+      "min_train": 0.0,
+      "median_train": 4.0,
+      "max_train": 211.0,
+      "iqr_bounds": [
+        -21.0,
+        35.0
+      ],
+      "iqr_outliers_count": 2847,
+      "iqr_outliers_pct": 7.62,
+      "zscore_gt3_count": 650,
+      "zscore_gt3_pct": 1.74,
+      "outlier_nature": "Extremo Real de Star Power (Estrellas veteranas con +100 créditos previos)",
+      "applied_strategy": "Conservar fila + Winsorización p99.5 + Transformación log1p + RobustScaler"
+    },
+    {
+      "variable": "country_prior_volume",
+      "train_non_null": 37375,
+      "train_nulls": 0,
+      "min_train": 0.0,
+      "median_train": 8272.0,
+      "max_train": 40795.0,
+      "iqr_bounds": [
+        -39834.0,
+        73742.0
+      ],
+      "iqr_outliers_count": 0,
+      "iqr_outliers_pct": 0.0,
+      "zscore_gt3_count": 0,
+      "zscore_gt3_pct": 0.0,
+      "outlier_nature": "Extremo Real de Escala de Mercado (EE.UU., India y Japón vs. mercados emergentes)",
+      "applied_strategy": "Transformación log1p + RobustScaler"
+    },
+    {
+      "variable": "dir_prior_succ_rate (Directores Debutantes)",
+      "train_non_null": 19361,
+      "train_nulls": 18014,
+      "min_train": 0.005,
+      "median_train": 0.1,
+      "max_train": 0.858,
+      "iqr_bounds": [
+        0.0,
+        0.45
+      ],
+      "iqr_outliers_count": 0,
+      "iqr_outliers_pct": 0.0,
+      "zscore_gt3_count": 0,
+      "zscore_gt3_pct": 0.0,
+      "outlier_nature": "Faltante Estructural Ex-Ante (18,014 directores sin obras previas y 11,696 elencos nuevos)",
+      "applied_strategy": "SimpleImputer(strategy='median', add_indicator=True) ajustado solo en Train"
+    }
+  ],
+  "stage2_outlier_treatment_validation_ablation": {
+    "without_outlier_treatment": {
+      "roc_auc": 0.8231,
+      "pr_auc": 0.4917,
+      "f1_score": 0.4998,
+      "precision": 0.4608,
+      "recall": 0.5461,
+      "log_loss": 0.3242,
+      "brier_score": 0.098,
+      "decision_threshold": 0.2389
+    },
+    "with_outlier_treatment": {
+      "roc_auc": 0.8303,
+      "pr_auc": 0.4971,
+      "f1_score": 0.5118,
+      "precision": 0.477,
+      "recall": 0.552,
+      "log_loss": 0.3202,
+      "brier_score": 0.0971,
+      "decision_threshold": 0.2534
+    }
+  },
+  "stage3_validation_comparison": {
+    "model_1_success": {
+      "1. Logistic Regression (L2)": {
+        "roc_auc": 0.8303,
+        "pr_auc": 0.4971,
+        "f1_score": 0.5118,
+        "precision": 0.477,
+        "recall": 0.552,
+        "log_loss": 0.3202,
+        "brier_score": 0.0971,
+        "decision_threshold": 0.2534
+      },
+      "2. Decision Tree (CART)": {
+        "roc_auc": 0.8065,
+        "pr_auc": 0.4593,
+        "f1_score": 0.4919,
+        "precision": 0.423,
+        "recall": 0.5875,
+        "log_loss": 0.3352,
+        "brier_score": 0.1006,
+        "decision_threshold": 0.2419
+      },
+      "3. Random Forest (Bagging)": {
+        "roc_auc": 0.832,
+        "pr_auc": 0.5057,
+        "f1_score": 0.5175,
+        "precision": 0.4478,
+        "recall": 0.6128,
+        "log_loss": 0.3208,
+        "brier_score": 0.0969,
+        "decision_threshold": 0.2298
+      },
+      "4. XGBoost (Gradient Boosting)": {
+        "roc_auc": 0.8439,
+        "pr_auc": 0.5368,
+        "f1_score": 0.5344,
+        "precision": 0.4679,
+        "recall": 0.623,
+        "log_loss": 0.3077,
+        "brier_score": 0.0929,
+        "decision_threshold": 0.243
+      },
+      "5. LightGBM (Leaf-Wise GBDT)": {
+        "roc_auc": 0.8449,
+        "pr_auc": 0.5332,
+        "f1_score": 0.5358,
+        "precision": 0.4833,
+        "recall": 0.601,
+        "log_loss": 0.3077,
+        "brier_score": 0.0931,
+        "decision_threshold": 0.2616
+      }
+    },
+    "model_2_internationalization": {
+      "1. Logistic Regression (L2)": {
+        "roc_auc": 0.8502,
+        "pr_auc": 0.7765,
+        "f1_score": 0.7016,
+        "precision": 0.6873,
+        "recall": 0.7166,
+        "log_loss": 0.4341,
+        "brier_score": 0.1386,
+        "decision_threshold": 0.3596
+      },
+      "2. Decision Tree (CART)": {
+        "roc_auc": 0.8397,
+        "pr_auc": 0.7588,
+        "f1_score": 0.6927,
+        "precision": 0.6819,
+        "recall": 0.7038,
+        "log_loss": 0.448,
+        "brier_score": 0.1433,
+        "decision_threshold": 0.3425
+      },
+      "3. Random Forest (Bagging)": {
+        "roc_auc": 0.8558,
+        "pr_auc": 0.7836,
+        "f1_score": 0.7046,
+        "precision": 0.691,
+        "recall": 0.7189,
+        "log_loss": 0.4389,
+        "brier_score": 0.1396,
+        "decision_threshold": 0.3774
+      },
+      "4. XGBoost (Gradient Boosting)": {
+        "roc_auc": 0.8701,
+        "pr_auc": 0.8016,
+        "f1_score": 0.7153,
+        "precision": 0.6918,
+        "recall": 0.7404,
+        "log_loss": 0.4093,
+        "brier_score": 0.1305,
+        "decision_threshold": 0.3598
+      },
+      "5. LightGBM (Leaf-Wise GBDT)": {
+        "roc_auc": 0.8717,
+        "pr_auc": 0.8038,
+        "f1_score": 0.7157,
+        "precision": 0.6751,
+        "recall": 0.7615,
+        "log_loss": 0.4071,
+        "brier_score": 0.1299,
+        "decision_threshold": 0.3336
+      }
+    }
+  },
+  "stage4_selected_champions": {
+    "model_1_success": {
+      "selected_algorithm": "4. XGBoost (Gradient Boosting)",
+      "validation_metrics": {
+        "roc_auc": 0.8439,
+        "pr_auc": 0.5368,
+        "f1_score": 0.5344,
+        "precision": 0.4679,
+        "recall": 0.623,
+        "log_loss": 0.3077,
+        "brier_score": 0.0929,
+        "decision_threshold": 0.243
+      },
+      "test_final_metrics": {
+        "roc_auc": 0.8371,
+        "pr_auc": 0.505,
+        "f1_score": 0.5166,
+        "precision": 0.4464,
+        "recall": 0.6128,
+        "log_loss": 0.3146,
+        "brier_score": 0.0956,
+        "decision_threshold": 0.243
+      },
+      "test_confusion_matrix": [
+        [
+          5927,
+          899
+        ],
+        [
+          458,
+          725
+        ]
+      ],
+      "top_features": []
+    },
+    "model_2_internationalization": {
+      "selected_algorithm": "5. LightGBM (Leaf-Wise GBDT)",
+      "validation_metrics": {
+        "roc_auc": 0.8717,
+        "pr_auc": 0.8038,
+        "f1_score": 0.7157,
+        "precision": 0.6751,
+        "recall": 0.7615,
+        "log_loss": 0.4071,
+        "brier_score": 0.1299,
+        "decision_threshold": 0.3336
+      },
+      "test_final_metrics": {
+        "roc_auc": 0.8745,
+        "pr_auc": 0.8137,
+        "f1_score": 0.7186,
+        "precision": 0.6774,
+        "recall": 0.7651,
+        "log_loss": 0.4003,
+        "brier_score": 0.1269,
+        "decision_threshold": 0.3336
+      },
+      "test_confusion_matrix": [
+        [
+          4396,
+          965
+        ],
+        [
+          622,
+          2026
+        ]
+      ],
+      "top_features": []
+    }
+  },
+  "country_investment_engine_test_contrast": {
+    "spearman_predicted_vs_real_in_test": 0.794,
+    "top_15_recommended_countries": [
+      {
+        "codigo_pais": "IN",
+        "pais": "IN - India",
+        "titulos_en_test_15pct": 1493,
+        "pred_p_exito_media_pct": 31.44,
+        "pred_p_intl_media_pct": 50.49,
+        "pred_exito_intl_conjunto_pct": 21.74,
+        "pred_top30_slate_conjunto_pct": 57.03,
+        "costo_mediano_usd2024_m": 6.12,
+        "ml_investment_recommendation_score": 98.5,
+        "real_test_exito_pct": 30.54,
+        "real_test_intl_pct": 50.44,
+        "real_test_exito_intl_conjunto_pct": 24.58,
+        "real_test_top30_seleccionado_exito_intl_pct": 57.81,
+        "real_test_horas_netflix_top10_m": 6919.7,
+        "restringido_svod": false,
+        "ranking_ml": 1
+      },
+      {
+        "codigo_pais": "KR",
+        "pais": "KR - Corea del Sur",
+        "titulos_en_test_15pct": 93,
+        "pred_p_exito_media_pct": 29.05,
+        "pred_p_intl_media_pct": 58.37,
+        "pred_exito_intl_conjunto_pct": 20.65,
+        "pred_top30_slate_conjunto_pct": 45.85,
+        "costo_mediano_usd2024_m": 9.82,
+        "ml_investment_recommendation_score": 98.5,
+        "real_test_exito_pct": 22.58,
+        "real_test_intl_pct": 58.06,
+        "real_test_exito_intl_conjunto_pct": 21.51,
+        "real_test_top30_seleccionado_exito_intl_pct": 39.29,
+        "real_test_horas_netflix_top10_m": 246.7,
+        "restringido_svod": false,
+        "ranking_ml": 2
+      },
+      {
+        "codigo_pais": "TR",
+        "pais": "TR - Turquía",
+        "titulos_en_test_15pct": 160,
+        "pred_p_exito_media_pct": 20.4,
+        "pred_p_intl_media_pct": 40.41,
+        "pred_exito_intl_conjunto_pct": 12.43,
+        "pred_top30_slate_conjunto_pct": 34.82,
+        "costo_mediano_usd2024_m": 2.97,
+        "ml_investment_recommendation_score": 97.96,
+        "real_test_exito_pct": 18.12,
+        "real_test_intl_pct": 51.25,
+        "real_test_exito_intl_conjunto_pct": 16.25,
+        "real_test_top30_seleccionado_exito_intl_pct": 37.5,
+        "real_test_horas_netflix_top10_m": 12.2,
+        "restringido_svod": false,
+        "ranking_ml": 3
+      },
+      {
+        "codigo_pais": "AR",
+        "pais": "AR - Argentina",
+        "titulos_en_test_15pct": 107,
+        "pred_p_exito_media_pct": 20.03,
+        "pred_p_intl_media_pct": 52.71,
+        "pred_exito_intl_conjunto_pct": 13.6,
+        "pred_top30_slate_conjunto_pct": 32.47,
+        "costo_mediano_usd2024_m": 3.98,
+        "ml_investment_recommendation_score": 79.47,
+        "real_test_exito_pct": 19.63,
+        "real_test_intl_pct": 57.01,
+        "real_test_exito_intl_conjunto_pct": 18.69,
+        "real_test_top30_seleccionado_exito_intl_pct": 42.42,
+        "real_test_horas_netflix_top10_m": 295.6,
+        "restringido_svod": false,
+        "ranking_ml": 4
+      },
+      {
+        "codigo_pais": "JP",
+        "pais": "JP - Japón",
+        "titulos_en_test_15pct": 1078,
+        "pred_p_exito_media_pct": 19.3,
+        "pred_p_intl_media_pct": 56.96,
+        "pred_exito_intl_conjunto_pct": 13.68,
+        "pred_top30_slate_conjunto_pct": 34.68,
+        "costo_mediano_usd2024_m": 16.5,
+        "ml_investment_recommendation_score": 72.09,
+        "real_test_exito_pct": 18.65,
+        "real_test_intl_pct": 56.86,
+        "real_test_exito_intl_conjunto_pct": 15.4,
+        "real_test_top30_seleccionado_exito_intl_pct": 38.27,
+        "real_test_horas_netflix_top10_m": 402.5,
+        "restringido_svod": false,
+        "ranking_ml": 5
+      },
+      {
+        "codigo_pais": "PH",
+        "pais": "PH - Filipinas",
+        "titulos_en_test_15pct": 30,
+        "pred_p_exito_media_pct": 14.06,
+        "pred_p_intl_media_pct": 36.42,
+        "pred_exito_intl_conjunto_pct": 7.82,
+        "pred_top30_slate_conjunto_pct": 22.11,
+        "costo_mediano_usd2024_m": 2.0,
+        "ml_investment_recommendation_score": 71.63,
+        "real_test_exito_pct": 6.67,
+        "real_test_intl_pct": 26.67,
+        "real_test_exito_intl_conjunto_pct": 6.67,
+        "real_test_top30_seleccionado_exito_intl_pct": 11.11,
+        "real_test_horas_netflix_top10_m": 0.0,
+        "restringido_svod": false,
+        "ranking_ml": 6
+      },
+      {
+        "codigo_pais": "TW",
+        "pais": "TW - Taiwán",
+        "titulos_en_test_15pct": 19,
+        "pred_p_exito_media_pct": 12.33,
+        "pred_p_intl_media_pct": 30.87,
+        "pred_exito_intl_conjunto_pct": 7.21,
+        "pred_top30_slate_conjunto_pct": 21.66,
+        "costo_mediano_usd2024_m": 3.4,
+        "ml_investment_recommendation_score": 56.74,
+        "real_test_exito_pct": 15.79,
+        "real_test_intl_pct": 21.05,
+        "real_test_exito_intl_conjunto_pct": 15.79,
+        "real_test_top30_seleccionado_exito_intl_pct": 50.0,
+        "real_test_horas_netflix_top10_m": 0.0,
+        "restringido_svod": false,
+        "ranking_ml": 7
+      },
+      {
+        "codigo_pais": "NL",
+        "pais": "NL - Países Bajos",
+        "titulos_en_test_15pct": 57,
+        "pred_p_exito_media_pct": 14.29,
+        "pred_p_intl_media_pct": 39.49,
+        "pred_exito_intl_conjunto_pct": 8.01,
+        "pred_top30_slate_conjunto_pct": 20.39,
+        "costo_mediano_usd2024_m": 3.4,
+        "ml_investment_recommendation_score": 49.86,
+        "real_test_exito_pct": 14.04,
+        "real_test_intl_pct": 28.07,
+        "real_test_exito_intl_conjunto_pct": 10.53,
+        "real_test_top30_seleccionado_exito_intl_pct": 11.11,
+        "real_test_horas_netflix_top10_m": 41.1,
+        "restringido_svod": false,
+        "ranking_ml": 8
+      },
+      {
+        "codigo_pais": "FR",
+        "pais": "FR - Francia",
+        "titulos_en_test_15pct": 223,
+        "pred_p_exito_media_pct": 13.78,
+        "pred_p_intl_media_pct": 45.71,
+        "pred_exito_intl_conjunto_pct": 8.38,
+        "pred_top30_slate_conjunto_pct": 21.51,
+        "costo_mediano_usd2024_m": 15.55,
+        "ml_investment_recommendation_score": 44.65,
+        "real_test_exito_pct": 12.56,
+        "real_test_intl_pct": 47.09,
+        "real_test_exito_intl_conjunto_pct": 11.21,
+        "real_test_top30_seleccionado_exito_intl_pct": 26.87,
+        "real_test_horas_netflix_top10_m": 143.0,
+        "restringido_svod": false,
+        "ranking_ml": 9
+      },
+      {
+        "codigo_pais": "MX",
+        "pais": "MX - México",
+        "titulos_en_test_15pct": 56,
+        "pred_p_exito_media_pct": 10.87,
+        "pred_p_intl_media_pct": 29.72,
+        "pred_exito_intl_conjunto_pct": 5.48,
+        "pred_top30_slate_conjunto_pct": 16.05,
+        "costo_mediano_usd2024_m": 6.24,
+        "ml_investment_recommendation_score": 44.46,
+        "real_test_exito_pct": 16.07,
+        "real_test_intl_pct": 32.14,
+        "real_test_exito_intl_conjunto_pct": 12.5,
+        "real_test_top30_seleccionado_exito_intl_pct": 35.29,
+        "real_test_horas_netflix_top10_m": 0.0,
+        "restringido_svod": false,
+        "ranking_ml": 10
+      },
+      {
+        "codigo_pais": "HK",
+        "pais": "HK - Hong Kong",
+        "titulos_en_test_15pct": 20,
+        "pred_p_exito_media_pct": 12.57,
+        "pred_p_intl_media_pct": 30.75,
+        "pred_exito_intl_conjunto_pct": 6.77,
+        "pred_top30_slate_conjunto_pct": 20.16,
+        "costo_mediano_usd2024_m": 7.64,
+        "ml_investment_recommendation_score": 38.93,
+        "real_test_exito_pct": 15.0,
+        "real_test_intl_pct": 35.0,
+        "real_test_exito_intl_conjunto_pct": 15.0,
+        "real_test_top30_seleccionado_exito_intl_pct": 33.33,
+        "real_test_horas_netflix_top10_m": 0.0,
+        "restringido_svod": false,
+        "ranking_ml": 11
+      },
+      {
+        "codigo_pais": "IT",
+        "pais": "IT - Italia",
+        "titulos_en_test_15pct": 118,
+        "pred_p_exito_media_pct": 13.07,
+        "pred_p_intl_media_pct": 27.01,
+        "pred_exito_intl_conjunto_pct": 6.02,
+        "pred_top30_slate_conjunto_pct": 17.18,
+        "costo_mediano_usd2024_m": 10.37,
+        "ml_investment_recommendation_score": 36.94,
+        "real_test_exito_pct": 21.19,
+        "real_test_intl_pct": 35.59,
+        "real_test_exito_intl_conjunto_pct": 16.95,
+        "real_test_top30_seleccionado_exito_intl_pct": 41.67,
+        "real_test_horas_netflix_top10_m": 209.0,
+        "restringido_svod": false,
+        "ranking_ml": 12
+      },
+      {
+        "codigo_pais": "HU",
+        "pais": "HU - Hungría",
+        "titulos_en_test_15pct": 18,
+        "pred_p_exito_media_pct": 16.89,
+        "pred_p_intl_media_pct": 31.09,
+        "pred_exito_intl_conjunto_pct": 6.81,
+        "pred_top30_slate_conjunto_pct": 14.85,
+        "costo_mediano_usd2024_m": 3.4,
+        "ml_investment_recommendation_score": 36.42,
+        "real_test_exito_pct": 22.22,
+        "real_test_intl_pct": 27.78,
+        "real_test_exito_intl_conjunto_pct": 11.11,
+        "real_test_top30_seleccionado_exito_intl_pct": 33.33,
+        "real_test_horas_netflix_top10_m": 0.0,
+        "restringido_svod": false,
+        "ranking_ml": 13
+      },
+      {
+        "codigo_pais": "PL",
+        "pais": "PL - Polonia",
+        "titulos_en_test_15pct": 52,
+        "pred_p_exito_media_pct": 10.98,
+        "pred_p_intl_media_pct": 18.74,
+        "pred_exito_intl_conjunto_pct": 4.52,
+        "pred_top30_slate_conjunto_pct": 13.92,
+        "costo_mediano_usd2024_m": 3.3,
+        "ml_investment_recommendation_score": 33.05,
+        "real_test_exito_pct": 13.46,
+        "real_test_intl_pct": 23.08,
+        "real_test_exito_intl_conjunto_pct": 9.62,
+        "real_test_top30_seleccionado_exito_intl_pct": 25.0,
+        "real_test_horas_netflix_top10_m": 14.9,
+        "restringido_svod": false,
+        "ranking_ml": 14
+      },
+      {
+        "codigo_pais": "BR",
+        "pais": "BR - Brasil",
+        "titulos_en_test_15pct": 215,
+        "pred_p_exito_media_pct": 10.18,
+        "pred_p_intl_media_pct": 24.39,
+        "pred_exito_intl_conjunto_pct": 3.71,
+        "pred_top30_slate_conjunto_pct": 10.3,
+        "costo_mediano_usd2024_m": 4.97,
+        "ml_investment_recommendation_score": 31.06,
+        "real_test_exito_pct": 10.7,
+        "real_test_intl_pct": 24.65,
+        "real_test_exito_intl_conjunto_pct": 8.37,
+        "real_test_top30_seleccionado_exito_intl_pct": 13.85,
+        "real_test_horas_netflix_top10_m": 288.5,
+        "restringido_svod": false,
+        "ranking_ml": 15
+      }
+    ]
+  },
+  "user_recommender_pr_auc_movielens": {
+    "k_grid": [
+      1,
+      2,
+      3,
+      5,
+      10,
+      15,
+      20,
+      30,
+      50,
+      75,
+      100
+    ],
+    "n_users": 400,
+    "pool_titles": 8042,
+    "models": {
+      "Hibrido_NLP_Grafo_v5": {
+        "map_pr_auc": 0.02589,
+        "recall_at_10_pct": 4.75,
+        "recall_at_50_pct": 13.0,
+        "recall_at_100_pct": 21.0
+      },
+      "Solo_Contenido_y_Grafo": {
+        "map_pr_auc": 0.02488,
+        "recall_at_10_pct": 3.75,
+        "recall_at_50_pct": 8.5,
+        "recall_at_100_pct": 12.0
+      },
+      "Baseline_Popularidad": {
+        "map_pr_auc": 0.01832,
+        "recall_at_10_pct": 2.75,
+        "recall_at_50_pct": 8.5,
+        "recall_at_100_pct": 14.5
+      },
+      "Baseline_Solo_Generos": {
+        "map_pr_auc": 0.00357,
+        "recall_at_10_pct": 0.5,
+        "recall_at_50_pct": 3.25,
+        "recall_at_100_pct": 6.0
+      }
+    }
+  },
+  "generated_figures": [
+    "output/figures/4_analisis_y_tratamiento_outliers_train.png",
+    "output/figures/5_comparacion_modelos_barras_metricas.png",
+    "output/figures/6_curvas_roc_y_pr_validation.png",
+    "output/figures/7_matrices_confusion_y_calibracion_test.png",
+    "output/figures/8_contraste_inversion_paises_test_vs_realidad.png",
+    "output/figures/9_curva_pr_auc_recomendador_usuarios.png"
+  ]
+}

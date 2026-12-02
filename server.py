@@ -1648,6 +1648,18 @@ def get_recommender_offline_metrics():
     return {"models": {}}
 
 
+@app.get("/api/investment-model/metrics")
+def get_investment_ml_metrics():
+    """Devuelve las métricas completas (70/15/15) de Modelo 1 (Éxito), Modelo 2 (Internacionalización) y Motor de Países."""
+    ml_file = REPORTS_DIR / "investment_ml_metrics.json"
+    if ml_file.exists():
+        try:
+            return json.loads(ml_file.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
 @app.post("/api/user/recommendations")
 def get_user_recommendations(request: Request, body: dict):
     session_id = body.get("session_id", "default_user")
