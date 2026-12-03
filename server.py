@@ -1660,6 +1660,13 @@ def get_investment_ml_metrics():
     return {}
 
 
+@app.post("/api/investment-model/predict")
+def predict_greenlight_project_endpoint(body: dict):
+    """Ejecuta en vivo los clasificadores Country-Blind (Modelo 1 + Modelo 2) sobre un proyecto hipotético ex-ante."""
+    from src.investment_ml_model import predict_project_live
+    return predict_project_live(body or {})
+
+
 @app.post("/api/user/recommendations")
 def get_user_recommendations(request: Request, body: dict):
     session_id = body.get("session_id", "default_user")

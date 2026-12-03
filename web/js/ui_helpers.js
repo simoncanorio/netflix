@@ -109,3 +109,437 @@ function scheduleBanditImpressionFlush() {
     }
   }, 2200);
 }
+
+// ==============================================================================
+// 4. LABORATORIO INTERACTIVO DE MACHINE LEARNING (PR-AUC, ANONIMIZACIÓN & SIMULADOR)
+// ==============================================================================
+
+let _ML_LAB_DATA_CACHE = null;
+let _ML_LAB_INIT_DONE = false;
+
+async function loadAndRenderMLInvestmentLab() {
+  const sectionEl = document.getElementById("ml-models-lab-section");
+  if (!sectionEl) return;
+
+  try {
+    if (!_ML_LAB_DATA_CACHE) {
+      const res = await fetch(`${CONFIG.API_BASE}/api/investment-model/metrics`);
+      if (!res.ok) return;
+      _ML_LAB_DATA_CACHE = await res.json();
+    }
+    const ml = _ML_LAB_DATA_CACHE;
+    if (!ml || !ml.stage4_selected_champions) return;
+
+    const m1 = ml.stage4_selected_champions.model_1_success;
+    const m2 = ml.stage4_selected_champions.model_2_internationalization;
+    const anon = ml.country_anonymization_ablation || {};
+    const contrast = ml.country_investment_engine_test_contrast || {};
+    const split = ml.stratified_split || {};
+
+    const m1Short = (m1.selected_algorithm || "").replace(/^\d+\.\s*/, "");
+    const m2Short = (m2.selected_algorithm || "").replace(/^\d+\.\s*/, "");
+
+    const k1Val = document.getElementById("ml-kpi-m1-val");
+    const k1Sub = document.getElementById("ml-kpi-m1-sub");
+    if (k1Val) k1Val.textContent = `PR-AUC ${m1.test_final_metrics.pr_auc.toFixed(4)}`;
+    if (k1Sub) k1Sub.textContent = `${m1Short} • ROC-AUC ${m1.test_final_metrics.roc_auc.toFixed(4)} • F1 ${m1.test_final_metrics.f1_score.toFixed(3)}`;
+
+    const k2Val = document.getElementById("ml-kpi-m2-val");
+    const k2Sub = document.getElementById("ml-kpi-m2-sub");
+    if (k2Val) k2Val.textContent = `PR-AUC ${m2.test_final_metrics.pr_auc.toFixed(4)}`;
+    if (k2Sub) k2Sub.textContent = `${m2Short} • ROC-AUC ${m2.test_final_metrics.roc_auc.toFixed(4)} • F1 ${m2.test_final_metrics.f1_score.toFixed(3)}`;
+
+    if (anon.anonymized_country_blind_model && anon.explicit_country_id_model) {
+      const aBlind = anon.anonymized_country_blind_model;
+      const aId = anon.explicit_country_id_model;
+      const gapReduction = ((1 - (aBlind.overfitting_gap_pr_auc / Math.max(0.0001, aId.overfitting_gap_pr_auc))) * 100).toFixed(0);
+      const kAnonVal = document.getElementById("ml-kpi-anon-val");
+      const kAnonSub = document.getElementById("ml-kpi-anon-sub");
+      if (kAnonVal) kAnonVal.textContent = `-${gapReduction}% Gap Overfit`;
+      if (kAnonSub) {
+        kAnonSub.textContent = `Países nuevos (GroupKFold): PR-AUC ${aBlind.unseen_countries_groupkfold_pr_auc} vs ${aId.unseen_countries_groupkfold_pr_auc}`;
+      }
+    }
+
+    const kSpVal = document.getElementById("ml-kpi-spearman-val");
+    const kSpSub = document.getElementById("ml-kpi-spearman-sub");
+    if (kSpVal) kSpVal.textContent = `Spearman ρ = ${contrast.spearman_predicted_vs_real_in_test}`;
+    if (kSpSub) kSpSub.textContent = `Test reservado (${(split.test_15_pct_rows || 8009).toLocaleString()} obras nunca vistas)`;
+
+    renderMLValidationCurvesPlotly(ml);
+    renderMLTestRealityAndCalibration(ml);
+    renderMLTablesAndOutliers(ml);
+    renderMLRecommenderAndSimulator(ml);
+
+    if (!_ML_LAB_INIT_DONE) {
+      _ML_LAB_INIT_DONE = true;
+      sectionEl.querySelectorAll(".ml-tab-btn").forEach(btn => {
+        btn.onclick = () => {
+          sectionEl.querySelectorAll(".ml-tab-btn").forEach(b => b.classList.remove("active"));
+          sectionEl.querySelectorAll(".ml-tab-pane").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          const pane = document.getElementById(`ml-pane-${btn.dataset.mltab}`);
+          if (pane) {
+            pane.classList.add("active");
+            if (typeof Plotly !== "undefined") {
+              pane.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+            }
+          }
+        };
+      });
+      initLiveMLProjectSimulator();
+    }
+  } catch (err) {
+    console.warn("[ML Lab] Error inicializando panel de modelos:", err);
+  }
+}
+
+function renderMLValidationCurvesPlotly(ml) {
+  if (typeof Plotly === "undefined" || !ml.interactive_curves) return;
+  const palette = {
+    "1. Logistic Regression (L2)": { color: "#ff9f1c", dash: "dashdot", width: 1.8 },
+    "2. Decision Tree (CART)": { color: "#8d99ae", dash: "dot", width: 1.6 },
+    "3. Random Forest (Bagging)": { color: "#2a9d8f", dash: "dash", width: 2.0 },
+    "4. XGBoost (Gradient Boosting)": { color: "#4cc9f0", dash: "solid", width: 2.5 },
+    "5. LightGBM (Leaf-Wise GBDT)": { color: "#e50914", dash: "solid", width: 2.7 }
+  };
+
+  const baseLayout = (xTitle, yTitle) => ({
+    paper_bgcolor: "#121212",
+    plot_bgcolor: "#121212",
+    margin: { l: 44, r: 14, t: 10, b: 38 },
+    legend: { font: { color: "#ccc", size: 9.5 }, bgcolor: "rgba(18,18,18,0.75)", x: 0.02, y: 0.04 },
+    xaxis: { title: { text: xTitle, font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1] },
+    yaxis: { title: { text: yTitle, font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1.02] }
+  });
+
+  [
+    ["model_1_success", "ml-plotly-pr-m1", "ml-plotly-roc-m1", (ml.stratified_split?.y_success_prevalence_pct?.validation || 14.77) / 100],
+    ["model_2_internationalization", "ml-plotly-pr-m2", "ml-plotly-roc-m2", (ml.stratified_split?.y_intl_prevalence_pct?.validation || 33.09) / 100]
+  ].forEach(([taskKey, prId, rocId, prevBase]) => {
+    const prBox = document.getElementById(prId);
+    const rocBox = document.getElementById(rocId);
+    const prDict = ml.interactive_curves.validation_pr?.[taskKey] || {};
+    const rocDict = ml.interactive_curves.validation_roc?.[taskKey] || {};
+    const metricsDict = ml.stage3_validation_comparison?.[taskKey] || {};
+
+    if (prBox) {
+      const prTraces = Object.entries(prDict).map(([mName, xy]) => {
+        const st = palette[mName] || { color: "#fff", dash: "solid", width: 2 };
+        const prVal = metricsDict[mName]?.pr_auc?.toFixed(4) || "";
+        return {
+          x: xy.x,
+          y: xy.y,
+          mode: "lines",
+          name: `${mName.replace(/^\d+\.\s*/, "").split(" (")[0]} (${prVal})`,
+          line: { color: st.color, dash: st.dash, width: st.width }
+        };
+      });
+      prTraces.push({
+        x: [0, 1], y: [prevBase, prevBase], mode: "lines",
+        name: `Base Azar (${prevBase.toFixed(3)})`,
+        line: { color: "#666", dash: "dot", width: 1.2 }
+      });
+      const layPR = baseLayout("Recall (Sensibilidad)", "Precision (Acierto)");
+      layPR.legend = { font: { color: "#ccc", size: 9.2 }, bgcolor: "rgba(18,18,18,0.75)", x: 0.42, y: 0.98 };
+      Plotly.newPlot(prBox, prTraces, layPR, { responsive: true, displayModeBar: false });
+    }
+
+    if (rocBox) {
+      const rocTraces = Object.entries(rocDict).map(([mName, xy]) => {
+        const st = palette[mName] || { color: "#fff", dash: "solid", width: 2 };
+        const aucVal = metricsDict[mName]?.roc_auc?.toFixed(4) || "";
+        return {
+          x: xy.x,
+          y: xy.y,
+          mode: "lines",
+          name: `${mName.replace(/^\d+\.\s*/, "").split(" (")[0]} (${aucVal})`,
+          line: { color: st.color, dash: st.dash, width: st.width }
+        };
+      });
+      rocTraces.push({
+        x: [0, 1], y: [0, 1], mode: "lines", name: "Azar (0.500)",
+        line: { color: "#555", dash: "dot", width: 1.2 }
+      });
+      const layROC = baseLayout("False Positive Rate", "True Positive Rate (Recall)");
+      layROC.legend = { font: { color: "#ccc", size: 9.2 }, bgcolor: "rgba(18,18,18,0.75)", x: 0.45, y: 0.04 };
+      Plotly.newPlot(rocBox, rocTraces, layROC, { responsive: true, displayModeBar: false });
+    }
+  });
+}
+
+function renderMLTestRealityAndCalibration(ml) {
+  if (typeof Plotly === "undefined") return;
+  const countries = (ml.country_investment_engine_test_contrast?.top_15_recommended_countries || []).slice(0, 10).reverse();
+  const cBox = document.getElementById("ml-plotly-country-contrast");
+  if (cBox && countries.length) {
+    Plotly.newPlot(cBox, [
+      {
+        type: "bar", orientation: "h",
+        y: countries.map(c => c.pais),
+        x: countries.map(c => c.pred_top30_slate_conjunto_pct),
+        name: "Predicho por ML Country-Blind (Top 30%)",
+        marker: { color: "#e50914" }
+      },
+      {
+        type: "bar", orientation: "h",
+        y: countries.map(c => c.pais),
+        x: countries.map(c => c.real_test_top30_seleccionado_exito_intl_pct),
+        name: "Realidad Observada en Test (15%)",
+        marker: { color: "#46d369" }
+      }
+    ], {
+      barmode: "group",
+      paper_bgcolor: "#121212",
+      plot_bgcolor: "#121212",
+      margin: { l: 125, r: 16, t: 10, b: 38 },
+      legend: { orientation: "h", y: 1.13, font: { color: "#ccc", size: 10 } },
+      xaxis: { title: { text: "% Éxito + Internacionalización Conjunta", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222" },
+      yaxis: { tickfont: { color: "#ddd", size: 10.5 } }
+    }, { responsive: true, displayModeBar: false });
+  }
+
+  const calBox = document.getElementById("ml-plotly-calibration");
+  const cal1 = ml.interactive_curves?.test_calibration?.model_1_success;
+  const cal2 = ml.interactive_curves?.test_calibration?.model_2_internationalization;
+  if (calBox && cal1 && cal2) {
+    Plotly.newPlot(calBox, [
+      { x: [0, 1], y: [0, 1], mode: "lines", name: "Ideal 45°", line: { color: "#777", dash: "dash" } },
+      { x: cal1.pred, y: cal1.real, mode: "lines+markers", name: "Modelo 1 Éxito (Test)", line: { color: "#e50914", width: 2.5 }, marker: { size: 7 } },
+      { x: cal2.pred, y: cal2.real, mode: "lines+markers", name: "Modelo 2 Internacional (Test)", line: { color: "#4cc9f0", width: 2.5 }, marker: { size: 7 } }
+    ], {
+      paper_bgcolor: "#121212",
+      plot_bgcolor: "#121212",
+      margin: { l: 46, r: 16, t: 10, b: 38 },
+      legend: { x: 0.03, y: 0.96, font: { color: "#ccc", size: 10 } },
+      xaxis: { title: { text: "Probabilidad Predicha Ex-Ante", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1] },
+      yaxis: { title: { text: "Frecuencia Real en Test (15%)", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1] }
+    }, { responsive: true, displayModeBar: false });
+  }
+
+  const cmContainer = document.getElementById("ml-confusion-and-features-box");
+  if (cmContainer) {
+    const m1 = ml.stage4_selected_champions.model_1_success;
+    const m2 = ml.stage4_selected_champions.model_2_internationalization;
+    const cm1 = m1.test_confusion_matrix || [[0, 0], [0, 0]];
+    const cm2 = m2.test_confusion_matrix || [[0, 0], [0, 0]];
+    const topF1 = (m1.top_features || []).slice(0, 5).map(f => `<span style="background:#1e1e1e; border:1px solid #333; padding:2px 7px; border-radius:4px; font-size:10.5px;">${f.feature}: <strong>${(f.importance_share * 100).toFixed(1)}%</strong></span>`).join(" ");
+    const topF2 = (m2.top_features || []).slice(0, 5).map(f => `<span style="background:#1e1e1e; border:1px solid #333; padding:2px 7px; border-radius:4px; font-size:10.5px;">${f.feature}: <strong>${(f.importance_share * 100).toFixed(1)}%</strong></span>`).join(" ");
+
+    cmContainer.innerHTML = `
+      <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+        <h4 style="font-size:13px; margin-bottom:8px;">Matriz de Confusión en Test — Modelo 1 (Éxito • Brier ${m1.test_final_metrics.brier_score})</h4>
+        <table class="ml-mini-table">
+          <tr><th>Test Reservado (15%)</th><th>Pred: No Éxito (0)</th><th>Pred: Éxito (1)</th></tr>
+          <tr><td><strong>Real: No Éxito (0)</strong></td><td style="color:#46d369; font-weight:700;">TN = ${cm1[0][0].toLocaleString()}</td><td style="color:#ff8080;">FP = ${cm1[0][1].toLocaleString()}</td></tr>
+          <tr><td><strong>Real: Éxito (1)</strong></td><td style="color:#ffc107;">FN = ${cm1[1][0].toLocaleString()}</td><td style="color:#46d369; font-weight:700;">TP = ${cm1[1][1].toLocaleString()}</td></tr>
+        </table>
+        <div style="margin-top:8px; font-size:11px; color:#999;">Variables clave M1: ${topF1 || "Historial director & elenco"}</div>
+      </div>
+      <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+        <h4 style="font-size:13px; margin-bottom:8px;">Matriz de Confusión en Test — Modelo 2 (Internacional • Brier ${m2.test_final_metrics.brier_score})</h4>
+        <table class="ml-mini-table">
+          <tr><th>Test Reservado (15%)</th><th>Pred: Local (0)</th><th>Pred: Internacional (1)</th></tr>
+          <tr><td><strong>Real: Local (0)</strong></td><td style="color:#46d369; font-weight:700;">TN = ${cm2[0][0].toLocaleString()}</td><td style="color:#ff8080;">FP = ${cm2[0][1].toLocaleString()}</td></tr>
+          <tr><td><strong>Real: Internacional (1)</strong></td><td style="color:#ffc107;">FN = ${cm2[1][0].toLocaleString()}</td><td style="color:#46d369; font-weight:700;">TP = ${cm2[1][1].toLocaleString()}</td></tr>
+        </table>
+        <div style="margin-top:8px; font-size:11px; color:#999;">Variables clave M2: ${topF2 || "Formato, elenco & tramo ecosistema"}</div>
+      </div>
+    `;
+  }
+}
+
+function renderMLTablesAndOutliers(ml) {
+  const box = document.getElementById("ml-validation-tables-container");
+  if (!box) return;
+
+  const buildRows = (taskObj, champName) => Object.entries(taskObj || {}).map(([mName, d]) => {
+    const isWin = mName === champName;
+    return `
+      <tr style="${isWin ? 'background:rgba(229,9,20,0.16); font-weight:700;' : ''}">
+        <td>${isWin ? "🏆 " : ""}${mName}</td>
+        <td>${d.roc_auc.toFixed(4)}</td>
+        <td style="color:#46d369; font-weight:700;">${d.pr_auc.toFixed(4)}</td>
+        <td>${d.f1_score.toFixed(4)}</td>
+        <td>${d.precision.toFixed(4)}</td>
+        <td>${d.recall.toFixed(4)}</td>
+        <td>${d.log_loss.toFixed(4)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const anon = ml.country_anonymization_ablation || {};
+  const aId = anon.explicit_country_id_model || {};
+  const aAn = anon.anonymized_country_blind_model || {};
+  const outRows = (ml.stage2_outliers_train_diagnostics || []).slice(0, 5).map(o => `
+    <tr>
+      <td><code>${o.variable}</code></td>
+      <td>${o.train_nulls.toLocaleString()}</td>
+      <td>${o.min_train} / ${o.median_train} / ${o.max_train}</td>
+      <td>${o.iqr_outliers_pct}%</td>
+      <td>${o.zscore_gt3_pct}%</td>
+      <td style="color:#bbb;">${o.applied_strategy}</td>
+    </tr>
+  `).join("");
+
+  box.innerHTML = `
+    <div class="maps-analytics-grid" style="margin-bottom:14px;">
+      <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
+        <h4 style="font-size:13px; margin-bottom:6px;">Comparativa en Validation (15%) — Modelo 1: Predicción de Éxito (Country-Blind)</h4>
+        <table class="ml-mini-table">
+          <tr><th>Familia / Modelo</th><th>ROC-AUC</th><th>PR-AUC</th><th>F1</th><th>Prec</th><th>Recall</th><th>LogLoss</th></tr>
+          ${buildRows(ml.stage3_validation_comparison?.model_1_success, ml.stage4_selected_champions?.model_1_success?.selected_algorithm)}
+        </table>
+      </div>
+      <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
+        <h4 style="font-size:13px; margin-bottom:6px;">Comparativa en Validation (15%) — Modelo 2: Internacionalización (Country-Blind)</h4>
+        <table class="ml-mini-table">
+          <tr><th>Familia / Modelo</th><th>ROC-AUC</th><th>PR-AUC</th><th>F1</th><th>Prec</th><th>Recall</th><th>LogLoss</th></tr>
+          ${buildRows(ml.stage3_validation_comparison?.model_2_internationalization, ml.stage4_selected_champions?.model_2_internationalization?.selected_algorithm)}
+        </table>
+      </div>
+    </div>
+    <div class="maps-analytics-grid" style="margin-bottom:0;">
+      <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
+        <h4 style="font-size:13px; margin-bottom:6px;">Diagnóstico de Outliers Calculado Exclusivamente en Train (70%)</h4>
+        <table class="ml-mini-table">
+          <tr><th>Variable</th><th>Nulos</th><th>Mín/Med/Máx</th><th>IQR%</th><th>|Z|>3%</th><th>Tratamiento en Pipeline</th></tr>
+          ${outRows}
+        </table>
+      </div>
+      <div style="background:#121212; border:1px solid #262626; border-left:3px solid #ffc107; border-radius:6px; padding:12px;">
+        <h4 style="font-size:13px; color:#ffd54f; margin-bottom:6px;">🛡️ Prueba Anti-Overfitting: ¿Por qué anonimizamos el País de Origen?</h4>
+        <p style="font-size:11.5px; color:#bbb; line-height:1.5; margin-bottom:8px;">
+          Si el clasificador recibe códigos ISO (<code>KR</code>, <code>US</code>, <code>IN</code>) o constantes exactas del país, memoriza ganadores históricos y falla ante <strong>mercados emergentes nuevos</strong>. Al anonimizar el origen (<strong>Country-Blind</strong>):
+        </p>
+        <table class="ml-mini-table">
+          <tr><th>Representación en X</th><th>Brecha Overfit (Train - Val)</th><th>Países Nuevos (GroupKFold PR-AUC)</th><th>GroupKFold Log-Loss ↓</th></tr>
+          <tr>
+            <td>Con ID País Explícito</td>
+            <td style="color:#ff8080;">${aId.overfitting_gap_pr_auc ?? "—"}</td>
+            <td>${aId.unseen_countries_groupkfold_pr_auc ?? "—"}</td>
+            <td>${aId.unseen_countries_groupkfold_logloss ?? "—"}</td>
+          </tr>
+          <tr style="background:rgba(70,211,105,0.13); font-weight:700;">
+            <td>✅ País Anonimizado (Activo)</td>
+            <td style="color:#46d369;">${aAn.overfitting_gap_pr_auc ?? "—"}</td>
+            <td style="color:#46d369;">${aAn.unseen_countries_groupkfold_pr_auc ?? "—"}</td>
+            <td style="color:#46d369;">${aAn.unseen_countries_groupkfold_logloss ?? "—"}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderMLRecommenderAndSimulator(ml) {
+  const rec = ml.user_recommender_pr_auc_movielens || {};
+  const models = rec.models || {};
+  const cardsBox = document.getElementById("ml-recommender-summary-cards");
+  if (cardsBox && models.Hibrido_NLP_Grafo_v5) {
+    const h = models.Hibrido_NLP_Grafo_v5;
+    const g = models.Baseline_Solo_Generos || { recall_at_10_pct: 0.5, map_pr_auc: 0.0036 };
+    cardsBox.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+        <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
+          <div style="font-size:10px; color:#888;">Recall@10 (MovieLens)</div>
+          <strong style="color:#46d369; font-size:16px;">${h.recall_at_10_pct}%</strong>
+          <div style="font-size:10px; color:#aaa;">9.5x vs Géneros (${g.recall_at_10_pct}%)</div>
+        </div>
+        <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
+          <div style="font-size:10px; color:#888;">MAP / PR-AUC Ranking</div>
+          <strong style="color:#e50914; font-size:16px;">${h.map_pr_auc}</strong>
+          <div style="font-size:10px; color:#aaa;">400 usuarios reales</div>
+        </div>
+        <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
+          <div style="font-size:10px; color:#888;">Recall@100 Exploración</div>
+          <strong style="color:#ffc107; font-size:16px;">${h.recall_at_100_pct}%</strong>
+          <div style="font-size:10px; color:#aaa;">8,042 películas</div>
+        </div>
+      </div>
+    `;
+  }
+
+  const prRecEl = document.getElementById("ml-plotly-rec-pr");
+  if (prRecEl && typeof Plotly !== "undefined" && models.Hibrido_NLP_Grafo_v5) {
+    const namesMap = [
+      ["Hibrido_NLP_Grafo_v5", "Híbrido CF+NLP+Grafo", "#e50914"],
+      ["Solo_Contenido_y_Grafo", "Contenido+Grafo", "#2a9d8f"],
+      ["Baseline_Popularidad", "Popularidad Pura", "#ff9f1c"],
+      ["Baseline_Solo_Generos", "Solo Géneros", "#777777"]
+    ];
+    Plotly.newPlot(prRecEl, [{
+      type: "bar",
+      x: namesMap.map(x => x[1]),
+      y: namesMap.map(x => models[x[0]]?.recall_at_10_pct || 0),
+      name: "Recall@10 (%)",
+      marker: { color: namesMap.map(x => x[2]) },
+      text: namesMap.map(x => `${models[x[0]]?.recall_at_10_pct || 0}%`),
+      textposition: "auto"
+    }], {
+      paper_bgcolor: "#121212",
+      plot_bgcolor: "#121212",
+      margin: { l: 42, r: 12, t: 10, b: 36 },
+      yaxis: { title: { text: "Recall@10 Usuarios Reales (%)", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222" },
+      xaxis: { tickfont: { color: "#ccc", size: 10 } }
+    }, { responsive: true, displayModeBar: false });
+  }
+}
+
+function initLiveMLProjectSimulator() {
+  const budgetSlider = document.getElementById("ml-sim-budget");
+  const budgetLbl = document.getElementById("ml-sim-budget-lbl");
+  const runBtn = document.getElementById("btn-run-ml-sim");
+  const outBox = document.getElementById("ml-sim-output-box");
+  if (!runBtn || !outBox) return;
+
+  if (budgetSlider && budgetLbl) {
+    budgetSlider.oninput = () => {
+      budgetLbl.textContent = `USD ${Number(budgetSlider.value).toFixed(1)}M`;
+    };
+  }
+
+  const runPrediction = async () => {
+    try {
+      const payload = {
+        titleType: document.getElementById("ml-sim-type")?.value || "tvSeries",
+        primary_genre: document.getElementById("ml-sim-g1")?.value || "Thriller",
+        secondary_genre: document.getElementById("ml-sim-g2")?.value || "Drama",
+        runtimeMinutes: Number(document.getElementById("ml-sim-runtime")?.value || 55),
+        director_tier: document.getElementById("ml-sim-dir")?.value || "proven",
+        cast_tier: document.getElementById("ml-sim-cast")?.value || "proven",
+        budget_usd_m: Number(budgetSlider?.value || 6.0)
+      };
+      const res = await fetch(`${CONFIG.API_BASE}/api/investment-model/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const pred = await res.json();
+      if (!pred || pred.error) return;
+
+      const hubsHtml = (pred.recommended_hubs_for_project || []).slice(0, 4).map(h => `
+        <span style="background:#1c1c1c; border:1px solid #333; padding:3px 8px; border-radius:4px; font-size:11px;">
+          <strong>${h.pais}</strong>: ~${h.exitos_internacionales_esperados_por_20m} hits esp. / USD 20M
+        </span>
+      `).join(" ");
+
+      outBox.innerHTML = `
+        <div style="background:#181818; border:1px solid #303030; border-radius:6px; padding:10px 12px;">
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;">
+            <div><div style="font-size:10px; color:#999;">P(Éxito • M1)</div><strong style="font-size:17px; color:#e50914;">${pred.prob_success_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#999;">P(Internacional • M2)</div><strong style="font-size:17px; color:#4cc9f0;">${pred.prob_international_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#999;">Éxito Global Conjunto</div><strong style="font-size:17px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
+          </div>
+          <div style="font-size:11.5px; color:#ffd54f; font-weight:700; margin-bottom:6px;">Dictamen ML: ${pred.verdict}</div>
+          <div style="font-size:11px; color:#aaa; display:flex; flex-wrap:wrap; gap:6px;">Mejor retorno por USD 20M: ${hubsHtml}</div>
+        </div>
+      `;
+    } catch (err) {
+      console.warn("[ML Simulator] Error:", err);
+    }
+  };
+
+  runBtn.onclick = runPrediction;
+  runPrediction();
+}

@@ -2431,3 +2431,114 @@ body {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ==============================================================================
+   LABORATORIO DE MACHINE LEARNING DUAL (SPLIT 70/15/15 • PR-AUC • SIMULADOR)
+   ============================================================================== */
+.ml-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 14px 0 16px 0;
+}
+
+.ml-kpi-box {
+  background: #121212;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.ml-kpi-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #999;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.ml-kpi-val {
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.ml-kpi-sub {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 3px;
+}
+
+.ml-tabs-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #2a2a2a;
+  padding-bottom: 10px;
+}
+
+.ml-tab-btn {
+  background: #191919;
+  border: 1px solid #343434;
+  color: #ccc;
+  padding: 7px 14px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.ml-tab-btn:hover,
+.ml-tab-btn.active {
+  background: var(--netflix-red);
+  border-color: var(--netflix-red);
+  color: #fff;
+}
+
+.ml-tab-pane {
+  display: none;
+}
+
+.ml-tab-pane.active {
+  display: block;
+  animation: sectionFadeIn 0.25s ease;
+}
+
+.ml-sim-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.ml-sim-form-grid label {
+  display: block;
+  font-size: 11px;
+  color: #aaa;
+  margin-bottom: 3px;
+}
+
+.ml-mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ml-mini-table th,
+.ml-mini-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid #262626;
+  text-align: left;
+}
+
+.ml-mini-table th {
+  color: #aaa;
+  font-size: 11px;
+  text-transform: uppercase;
+  background: #171717;
+}
+
+@media (max-width: 980px) {
+  .ml-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .ml-sim-form-grid { grid-template-columns: 1fr; }
+}

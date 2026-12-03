@@ -217,18 +217,40 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertGreater(ablation["with_outlier_treatment"]["pr_auc"], ablation["without_outlier_treatment"]["pr_auc"])
         self.assertLess(ablation["with_outlier_treatment"]["log_loss"], ablation["without_outlier_treatment"]["log_loss"])
 
-        # 3. Campeones en Test superan ampliamente la prevalencia base en PR-AUC y logran alta correlación por país
+        # 3. Verificar Anonimización de País (Country-Blind) y mejora en países nunca vistos (GroupKFold)
+        self.assertTrue(ml.get("country_anonymized_in_features"), "El modelo debe ser Country-Blind para evitar memorización geográfica")
+        ab_c = ml["country_anonymization_ablation"]
+        self.assertGreater(
+            ab_c["anonymized_country_blind_model"]["unseen_countries_groupkfold_pr_auc"],
+            ab_c["explicit_country_id_model"]["unseen_countries_groupkfold_pr_auc"],
+            "Anonimizar el país debe mejorar el PR-AUC al evaluar países nuevos (GroupKFold)"
+        )
+        self.assertLess(
+            ab_c["anonymized_country_blind_model"]["overfitting_gap_pr_auc"],
+            ab_c["explicit_country_id_model"]["overfitting_gap_pr_auc"]
+        )
+
+        # 4. Campeones en Test superan ampliamente la prevalencia base en PR-AUC y logran alta correlación por país
         m1_test = ml["stage4_selected_champions"]["model_1_success"]["test_final_metrics"]
         m2_test = ml["stage4_selected_champions"]["model_2_internationalization"]["test_final_metrics"]
-        self.assertGreater(m1_test["pr_auc"], 0.45)
-        self.assertGreater(m2_test["pr_auc"], 0.78)
-        self.assertGreaterEqual(ml["country_investment_engine_test_contrast"]["spearman_predicted_vs_real_in_test"], 0.75)
+        self.assertGreater(m1_test["pr_auc"], 0.48)
+        self.assertGreater(m2_test["pr_auc"], 0.75)
+        self.assertGreaterEqual(ml["country_investment_engine_test_contrast"]["spearman_predicted_vs_real_in_test"], 0.80)
 
         for fig_rel in ml["generated_figures"]:
             self.assertTrue((BASE_DIR / fig_rel).exists())
 
         api_ml = server.get_investment_ml_metrics()
-        self.assertIn("stage4_selected_champions", api_ml)
+        self.assertIn("interactive_curves", api_ml)
+
+        # 5. Verificar endpoint en vivo del Simulador Greenlight ML
+        live_pred = server.predict_greenlight_project_endpoint({
+            "titleType": "tvSeries", "primary_genre": "Thriller", "secondary_genre": "Drama",
+            "runtimeMinutes": 55, "director_tier": "proven", "cast_tier": "proven", "budget_usd_m": 6.0
+        })
+        self.assertTrue(live_pred.get("country_blind_mode"))
+        self.assertGreater(live_pred.get("prob_success_pct", 0), 5.0)
+        self.assertEqual(len(live_pred.get("recommended_hubs_for_project", [])), 5)
 
 
 if __name__ == "__main__":

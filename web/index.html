@@ -258,6 +258,9 @@
         <button class="btn-exec-print" onclick="window.print()">
           &#128424; Reporte Ejecutivo (PDF)
         </button>
+        <button class="btn-exec-print" style="border-color:#e50914; color:#ff8a8a;" onclick="document.getElementById('ml-models-lab-section')?.scrollIntoView({behavior:'smooth'})">
+          &#129504; Modelos ML &amp; Curvas PR-AUC
+        </button>
       </div>
     </div>
 
@@ -562,6 +565,188 @@
       <div id="portfolio-summary-strip" class="portfolio-summary-strip"></div>
       <div id="portfolio-stacked-bar" class="portfolio-alloc-bar"></div>
       <div id="portfolio-cards-grid" class="portfolio-cards-grid"></div>
+    </div>
+
+    <!-- =======================================================================
+         LABORATORIO DE MACHINE LEARNING DUAL: MODELO 1 (ÉXITO) + MODELO 2 (INTERNACIONALIZACIÓN)
+         SPLIT ESTRATIFICADO 70/15/15 • PAÍS ANONIMIZADO ANTI-OVERFITTING • CURVAS PR-AUC
+         ======================================================================= -->
+    <div class="map-card-container ml-lab-wrapper" id="ml-models-lab-section" style="margin-bottom: 34px; border-left: 4px solid #46d369;">
+      <div class="map-card-header" style="align-items: flex-start;">
+        <div>
+          <span class="decision-badge" style="background:rgba(229,9,20,0.2); border:1px solid #e50914; color:#ff8080; margin-bottom:6px;">
+            PIPELINE ML SUPERVISADO SIN DATA LEAKAGE • SPLIT 70% TRAIN / 15% VAL / 15% TEST • PAÍS ANONIMIZADO
+          </span>
+          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning (XGBoost &amp; LightGBM), Curvas PR-AUC y Simulador Ex-Ante</h3>
+          <p style="font-size: 12.5px; color: #999; max-width: 920px; margin-top: 4px;">
+            Las películas se evalúan <strong>anonimizando su país de origen (Country-Blind)</strong> dentro de <code>Pipelines</code> y <code>ColumnTransformers</code> ajustados solo en <strong>Train (70%)</strong> para impedir memorización geográfica. Luego, el Motor 3 cruza $\hat{P}(\text{Éxito}) \times \hat{P}(\text{Internacionalización})$ con costos reales USD 2024 y los contrasta contra el conjunto reservado <strong>Test (15%)</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- KPIs DE LOS MODELOS EN TEST (15%) -->
+      <div class="ml-kpi-grid" id="ml-lab-kpi-strip">
+        <div class="ml-kpi-box">
+          <div class="ml-kpi-title">Modelo 1: Predicción de Éxito (Test 15%)</div>
+          <div class="ml-kpi-val" id="ml-kpi-m1-val" style="color:#e50914;">PR-AUC —</div>
+          <div class="ml-kpi-sub" id="ml-kpi-m1-sub">Cargando campeón...</div>
+        </div>
+        <div class="ml-kpi-box">
+          <div class="ml-kpi-title">Modelo 2: Internacionalización (Test 15%)</div>
+          <div class="ml-kpi-val" id="ml-kpi-m2-val" style="color:#46d369;">PR-AUC —</div>
+          <div class="ml-kpi-sub" id="ml-kpi-m2-sub">Cargando campeón...</div>
+        </div>
+        <div class="ml-kpi-box">
+          <div class="ml-kpi-title">Anti-Overfitting (País Anonimizado)</div>
+          <div class="ml-kpi-val" id="ml-kpi-anon-val" style="color:#ffc107;">Country-Blind</div>
+          <div class="ml-kpi-sub" id="ml-kpi-anon-sub">Evaluación en países nunca vistos (GroupKFold)</div>
+        </div>
+        <div class="ml-kpi-box">
+          <div class="ml-kpi-title">Contraste Países vs. Realidad (Test)</div>
+          <div class="ml-kpi-val" id="ml-kpi-spearman-val" style="color:#9ad1ff;">ρ = —</div>
+          <div class="ml-kpi-sub" id="ml-kpi-spearman-sub">Correlación fuera de muestra en Test reservado</div>
+        </div>
+      </div>
+
+      <!-- PESTAÑAS INTERACTIVAS DEL LABORATORIO ML -->
+      <div class="ml-tabs-bar">
+        <button class="ml-tab-btn active" data-mltab="pr_roc">1. Curvas PR-AUC &amp; ROC (5 Modelos)</button>
+        <button class="ml-tab-btn" data-mltab="test_reality">2. Test (15%): Calibración, Confusión y Realidad por País</button>
+        <button class="ml-tab-btn" data-mltab="tables_outliers">3. Tablas Validation, Outliers (IQR/Z) &amp; Anonimización</button>
+        <button class="ml-tab-btn" data-mltab="simulator_rec">4. Simulador Greenlight en Vivo &amp; Recomendador MovieLens</button>
+      </div>
+
+      <!-- PANEL 1: CURVAS PR-AUC Y ROC SUPERPUESTAS -->
+      <div class="ml-tab-pane active" id="ml-pane-pr_roc">
+        <div class="maps-analytics-grid" style="margin-bottom: 14px;">
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+            <h4 style="font-size:13.5px; margin-bottom:4px;">Curvas Precision-Recall (PR-AUC) — Modelo 1: Éxito (Validation 15%)</h4>
+            <p style="font-size:11px; color:#888; margin-bottom:8px;">Métrica clave bajo desbalance (14.8% positivos): mide precisión real del capital invertido frente a sensibilidad</p>
+            <div id="ml-plotly-pr-m1" style="height:290px;"></div>
+          </div>
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+            <h4 style="font-size:13.5px; margin-bottom:4px;">Curvas Precision-Recall (PR-AUC) — Modelo 2: Internacionalización (Validation 15%)</h4>
+            <p style="font-size:11px; color:#888; margin-bottom:8px;">Comparación de Regresión Logística, Decision Tree, Random Forest, XGBoost y LightGBM sin ID de país</p>
+            <div id="ml-plotly-pr-m2" style="height:290px;"></div>
+          </div>
+        </div>
+        <div class="maps-analytics-grid" style="margin-bottom: 0;">
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+            <h4 style="font-size:13.5px; margin-bottom:6px;">Curvas ROC Superpuestas — Modelo 1 (Éxito)</h4>
+            <div id="ml-plotly-roc-m1" style="height:260px;"></div>
+          </div>
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+            <h4 style="font-size:13.5px; margin-bottom:6px;">Curvas ROC Superpuestas — Modelo 2 (Internacionalización)</h4>
+            <div id="ml-plotly-roc-m2" style="height:260px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 2: EVALUACIÓN ÚNICA EN TEST (CALIBRACIÓN, MATRICES DE CONFUSIÓN Y PAÍSES VS REALIDAD) -->
+      <div class="ml-tab-pane" id="ml-pane-test_reality">
+        <div class="maps-analytics-grid" style="margin-bottom: 14px;">
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+            <h4 style="font-size:13.5px; margin-bottom:4px;">Contraste en Test Reservado (15%): Países Recomendados vs. Éxitos Reales Observados</h4>
+            <p style="font-size:11px; color:#888; margin-bottom:8px;">El modelo clasifica películas sin saber su país; al agregar por origen coincide con la realidad observada en Test</p>
+            <div id="ml-plotly-country-contrast" style="height:310px;"></div>
+          </div>
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
+            <h4 style="font-size:13.5px; margin-bottom:4px;">Curva de Calibración en Test (15%): Probabilidad Predicha vs. Frecuencia Empírica</h4>
+            <p style="font-size:11px; color:#888; margin-bottom:8px;">Cercanía a la diagonal de 45° valida la multiplicación probabilística P(Éxito) × P(Internacionalización)</p>
+            <div id="ml-plotly-calibration" style="height:310px;"></div>
+          </div>
+        </div>
+        <div id="ml-confusion-and-features-box" class="maps-analytics-grid" style="margin-bottom:0;"></div>
+      </div>
+
+      <!-- PANEL 3: TABLAS COMPARATIVAS, OUTLIERS EN TRAIN Y ABLACIÓN DE ANONIMIZACIÓN -->
+      <div class="ml-tab-pane" id="ml-pane-tables_outliers">
+        <div id="ml-validation-tables-container"></div>
+      </div>
+
+      <!-- PANEL 4: SIMULADOR PREDICTIVO GREENLIGHT EN VIVO + RECOMENDADOR MOVIELENS -->
+      <div class="ml-tab-pane" id="ml-pane-simulator_rec">
+        <div class="maps-analytics-grid" style="margin-bottom: 0;">
+          <div style="background:#121212; border:1px solid #2d2d2d; border-left:3px solid #e50914; border-radius:6px; padding:16px;">
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🎬 Simulador Greenlight Ex-Ante en Vivo (Country-Blind ML)</h4>
+            <p style="font-size:11.5px; color:#999; margin-bottom:12px;">
+              Configurá un proyecto antes de rodarlo (sin indicar país). El servidor ejecuta los campeones entrenados sobre <code>Train</code> y estima su probabilidad de éxito, exportación y dónde rinde más producirlo:
+            </p>
+            <div class="ml-sim-form-grid">
+              <div>
+                <label>Formato Audiovisual</label>
+                <select id="ml-sim-type" class="netflix-select" style="width:100%;">
+                  <option value="tvSeries">Serie de TV (tvSeries)</option>
+                  <option value="tvMiniSeries">Miniserie Limitada (tvMiniSeries)</option>
+                  <option value="movie">Largometraje (movie)</option>
+                </select>
+              </div>
+              <div>
+                <label>Género Principal</label>
+                <select id="ml-sim-g1" class="netflix-select" style="width:100%;">
+                  <option value="Thriller">Thriller / Suspenso</option>
+                  <option value="Crime">Crimen / Policial</option>
+                  <option value="Drama">Drama</option>
+                  <option value="Sci-Fi">Ciencia Ficción</option>
+                  <option value="Animation">Animación / Anime</option>
+                  <option value="Action">Acción</option>
+                  <option value="Comedy">Comedia</option>
+                  <option value="Horror">Terror</option>
+                </select>
+              </div>
+              <div>
+                <label>Subgénero Secundario</label>
+                <select id="ml-sim-g2" class="netflix-select" style="width:100%;">
+                  <option value="Drama">Drama</option>
+                  <option value="Mystery">Misterio</option>
+                  <option value="Action">Acción</option>
+                  <option value="Romance">Romance</option>
+                  <option value="None">Sin subgénero (Único)</option>
+                </select>
+              </div>
+              <div>
+                <label>Duración (min / ep o film)</label>
+                <input type="number" id="ml-sim-runtime" class="netflix-select" value="55" min="22" max="210" style="width:100%;">
+              </div>
+              <div>
+                <label>Track-Record Previo Director</label>
+                <select id="ml-sim-dir" class="netflix-select" style="width:100%;">
+                  <option value="debut">Debutante (0 obras previas — Imputado)</option>
+                  <option value="emerging">Emergente (2 obras, tracción media)</option>
+                  <option value="proven" selected>Consolidado (6 obras, historial sólido)</option>
+                  <option value="auteur_hitmaker">Showrunner / Autor Hitmaker (14+ obras)</option>
+                </select>
+              </div>
+              <div>
+                <label>Star Power Previo del Elenco</label>
+                <select id="ml-sim-cast" class="netflix-select" style="width:100%;">
+                  <option value="newcomers">Elenco Nuevo (0 créditos previos)</option>
+                  <option value="local_stars">Talento Local Reconocido</option>
+                  <option value="proven" selected>Protagonistas con Exportación Previa</option>
+                  <option value="global_stars">Elenco Multi-Estelar Internacional</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+              <div style="flex:1; min-width:180px;">
+                <label style="font-size:11px; color:#aaa;">Presupuesto Unitario Planeado (USD 2024): <strong id="ml-sim-budget-lbl" style="color:#46d369;">USD 6.0M</strong></label>
+                <input type="range" id="ml-sim-budget" min="1.5" max="35" step="0.5" value="6.0" style="width:100%; accent-color:#e50914;">
+              </div>
+              <button id="btn-run-ml-sim" class="btn-play" style="padding:9px 18px; font-size:13px;">&#9889; Predecir con Modelos ML</button>
+            </div>
+            <div id="ml-sim-output-box" style="margin-top:14px;"></div>
+          </div>
+
+          <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:16px;">
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🤝 Recomendador Híbrido al Usuario (MovieLens 400 Humanos Reales)</h4>
+            <p style="font-size:11.5px; color:#999; margin-bottom:10px;">
+              Fusión de Filtrado Colaborativo Real (SVD 64d) + Dual TF-IDF L2 + SVD 96d + Grafo de 66,030 Actores (2-Hop) + Diversidad MMR:
+            </p>
+            <div id="ml-recommender-summary-cards" style="margin-bottom:10px;"></div>
+            <div id="ml-plotly-rec-pr" style="height:235px;"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- TABLA DE RANKING DE POTENCIAL CON BUSCADOR RÁPIDO Y ORDENAMIENTO POR COLUMNA -->

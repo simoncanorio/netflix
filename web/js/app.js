@@ -1381,6 +1381,7 @@ async function loadBusinessSection() {
     renderCausalDubbingBox(data.causal_dubbing, data.window_sensitivity_2021_2024);
     renderCountryGenreHeatmapPlotly(data.genre_specialization, data.ranking);
     renderHistoryErasPlotly(data.tech_eras_history || []);
+    loadAndRenderMLInvestmentLab();
 
     // 3. Inicializar el Inspector Ejecutivo con Corea del Sur (o el top 1) y el Comparador Head-to-Head
     const krRow = data.ranking.find(r => r.codigo_pais === "KR") || data.ranking[0];

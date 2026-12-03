@@ -36,6 +36,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 from lightgbm import LGBMClassifier
+import pickle
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.calibration import calibration_curve
 from sklearn.compose import ColumnTransformer
@@ -56,7 +57,7 @@ from sklearn.metrics import (
     roc_curve,
 )
 from sklearn.metrics.pairwise import cosine_similarity
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, RobustScaler, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
@@ -64,7 +65,7 @@ from xgboost import XGBClassifier
 
 import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from config import DATA_DIR, OUTPUT_DIR, PARQUET_DIR, PARQUET_FILES, REPORTS_DIR
+from config import CACHE_DIR, DATA_DIR, OUTPUT_DIR, PARQUET_DIR, PARQUET_FILES, REPORTS_DIR
 from src.paises import formatear_pais
 from src.stage4_hubs_decision import RESTRICTED_SVOD_MARKETS
 
@@ -112,9 +113,10 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
     - Jamás observa resultados de Validation ni de Test.
     """
 
-    def __init__(self, archive_records: list[tuple] | None = None, market_lookup: dict | None = None):
+    def __init__(self, archive_records: list[tuple] | None = None, market_lookup: dict | None = None, anonymize_country: bool = True):
         self.archive_records = archive_records
         self.market_lookup = market_lookup
+        self.anonymize_country = anonymize_country
 
     def fit(self, X: pd.DataFrame, y=None):
         # Guardar snapshots por año `yr` de lo ocurrido estrictamente en años `< yr`
@@ -243,8 +245,25 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
             else:
                 cg_sr, cg_ir = c_sr, c_ir
 
-            # Presupuesto estimado ex-ante: presupuesto TMDB real deflactado cuando se conoce o mediana estructural del país
-            base_c_cost = float(cost_map.get(c_code, 22.0 if c_code in ("US", "GB") else 4.2))
+            # Presupuesto estimado ex-ante: cuando `anonymize_country=True`, cuantizar el costo base del ecosistema
+            # en 4 bandas económicas amplias para impedir que un árbol reconstruya el país por decimales únicos ("proxy ID")
+            raw_c_cost = float(cost_map.get(c_code, 22.0 if c_code in ("US", "GB") else 4.2))
+            if self.anonymize_country:
+                if raw_c_cost < 3.6:
+                    base_c_cost = 2.8
+                elif raw_c_cost < 7.5:
+                    base_c_cost = 5.5
+                elif raw_c_cost < 15.0:
+                    base_c_cost = 11.0
+                else:
+                    base_c_cost = 22.0
+                # Cuantizar madurez de género en escalones gruesos (0.08) compartidos por múltiples países
+                cg_sr_feat = round(float(cg_sr) / 0.08) * 0.08 if pd.notna(cg_sr) else np.nan
+                cg_ir_feat = round(float(cg_ir) / 0.08) * 0.08 if pd.notna(cg_ir) else np.nan
+            else:
+                base_c_cost = raw_c_cost
+                cg_sr_feat, cg_ir_feat = cg_sr, cg_ir
+
             est_budget = float(tmdb_budget_map.get(str(row.tconst), base_c_cost))
             inet_m = float(inet_map.get(c_code, 25.0))
 
@@ -264,8 +283,8 @@ class PreReleaseHistoricalEncoder(BaseEstimator, TransformerMixin):
                 cast_prior_intl_rate,
                 c_sr,
                 c_ir,
-                cg_sr,
-                cg_ir,
+                cg_sr_feat,
+                cg_ir_feat,
                 float(row.startYear),
                 float(len(acts)),
                 float(g_raw.count(",") + 1) if g_raw else 1.0,
@@ -326,6 +345,9 @@ class RuntimeAnomalyCleaner(BaseEstimator, TransformerMixin):
         arr[invalid] = np.nan
         return np.clip(arr, self.lower_, self.upper_)
 
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(input_features) if input_features is not None else np.array(["runtimeMinutes"])
+
 
 class HeavyTailLogWinsorizer(BaseEstimator, TransformerMixin):
     """
@@ -346,6 +368,9 @@ class HeavyTailLogWinsorizer(BaseEstimator, TransformerMixin):
         arr = np.asarray(X, dtype=np.float64).copy()
         arr = np.clip(arr, 0.0, self.upper_)
         return np.log1p(arr)
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(input_features) if input_features is not None else np.array([])
 
 
 # ==============================================================================
@@ -520,31 +545,45 @@ def build_preprocessing_pipeline(
     market_lookup: dict,
     treat_outliers: bool = True,
     scale_for_linear: bool = True,
+    anonymize_country: bool = True,
 ) -> Pipeline:
     """
     Construye el `Pipeline` + `ColumnTransformer` completo que encapsula:
     1. Extracción ex-ante de historial sin fuga (`PreReleaseHistoricalEncoder`).
-    2. Tratamiento diferenciado de outliers (errores de carga vs. extremos reales) o modo crudo para ablación.
-    3. Imputación de nulos (`SimpleImputer`), escalado (`RobustScaler`/`StandardScaler`) y `OneHotEncoder`.
-    Se ajusta EXCLUSIVAMENTE sobre `X_train`.
+    2. Anonimización de país (`anonymize_country=True`): excluye `domestic_region` y huellas digitales
+       exactas de país para prevenir memorización geográfica / overfitting y evaluar por mérito intrínseco.
+    3. Tratamiento diferenciado de outliers, imputación de nulos, escalado y `OneHotEncoder` (solo en Train).
     """
     anomaly_cols = ["runtimeMinutes"]
-    heavy_tail_cols = [
-        "est_budget_usd2024_m", "dir_prior_titles", "cast_prior_max_titles",
-        "country_prior_volume", "country_internet_users_m"
-    ]
-    bounded_num_cols = (
-        [
-            "dir_prior_succ_rate", "dir_prior_intl_rate",
-            "cast_prior_succ_rate", "cast_prior_intl_rate",
-            "country_prior_succ_rate", "country_prior_intl_rate",
-            "country_genre_prior_succ_rate", "country_genre_prior_intl_rate",
-            "startYear", "cast_listed_count", "genre_count",
-            "is_non_anglo", "is_restricted_svod",
+    if anonymize_country:
+        heavy_tail_cols = ["est_budget_usd2024_m", "dir_prior_titles", "cast_prior_max_titles"]
+        bounded_num_cols = (
+            [
+                "dir_prior_succ_rate", "dir_prior_intl_rate",
+                "cast_prior_succ_rate", "cast_prior_intl_rate",
+                "country_genre_prior_succ_rate", "country_genre_prior_intl_rate",
+                "startYear", "cast_listed_count", "genre_count",
+            ]
+            + [f"g_{g.lower().replace('-', '_')}" for g in TOP_GENRES_FLAGS]
+        )
+        cat_cols = ["primary_genre", "secondary_genre", "titleType"]
+    else:
+        heavy_tail_cols = [
+            "est_budget_usd2024_m", "dir_prior_titles", "cast_prior_max_titles",
+            "country_prior_volume", "country_internet_users_m"
         ]
-        + [f"g_{g.lower().replace('-', '_')}" for g in TOP_GENRES_FLAGS]
-    )
-    cat_cols = ["domestic_region", "primary_genre", "secondary_genre", "titleType"]
+        bounded_num_cols = (
+            [
+                "dir_prior_succ_rate", "dir_prior_intl_rate",
+                "cast_prior_succ_rate", "cast_prior_intl_rate",
+                "country_prior_succ_rate", "country_prior_intl_rate",
+                "country_genre_prior_succ_rate", "country_genre_prior_intl_rate",
+                "startYear", "cast_listed_count", "genre_count",
+                "is_non_anglo", "is_restricted_svod",
+            ]
+            + [f"g_{g.lower().replace('-', '_')}" for g in TOP_GENRES_FLAGS]
+        )
+        cat_cols = ["domestic_region", "primary_genre", "secondary_genre", "titleType"]
 
     if treat_outliers:
         rt_pipe = Pipeline([
@@ -589,7 +628,9 @@ def build_preprocessing_pipeline(
     )
 
     return Pipeline([
-        ("ex_ante_features", PreReleaseHistoricalEncoder(archive_records=archive_records, market_lookup=market_lookup)),
+        ("ex_ante_features", PreReleaseHistoricalEncoder(
+            archive_records=archive_records, market_lookup=market_lookup, anonymize_country=anonymize_country
+        )),
         ("column_prep", col_transformer),
     ])
 
@@ -1328,8 +1369,118 @@ def run_investment_ml_pipeline() -> dict:
     # Curva PR-AUC adicional del recomendador de películas a usuarios (MovieLens)
     rec_pr_auc = compute_recommender_pr_auc_summary()
 
+    # ==========================================================================
+    # ABLACIÓN ANTI-OVERFITTING: PAÍS ANONIMIZADO (COUNTRY-BLIND) VS. CON ID PAÍS
+    # ==========================================================================
+    print("\n[Ablación Anti-Overfitting] Evaluando País Anonimizado (Country-Blind) vs. Con ID de País...")
+    pipe_with_id = Pipeline([
+        ("preprocessor", build_preprocessing_pipeline(archive_records, market_lookup, treat_outliers=True, scale_for_linear=False, anonymize_country=False)),
+        ("classifier", LGBMClassifier(n_estimators=220, learning_rate=0.05, num_leaves=31, min_child_samples=30, verbose=-1, random_state=42)),
+    ])
+    pipe_anon = Pipeline([
+        ("preprocessor", build_preprocessing_pipeline(archive_records, market_lookup, treat_outliers=True, scale_for_linear=False, anonymize_country=True)),
+        ("classifier", LGBMClassifier(n_estimators=220, learning_rate=0.05, num_leaves=31, min_child_samples=30, verbose=-1, random_state=42)),
+    ])
+    pipe_with_id.fit(X_train, y1_train)
+    pipe_anon.fit(X_train, y1_train)
+
+    tr_pr_id = float(average_precision_score(y1_train, pipe_with_id.predict_proba(X_train)[:, 1]))
+    va_pr_id = float(average_precision_score(y1_val, pipe_with_id.predict_proba(X_val)[:, 1]))
+    tr_pr_an = float(average_precision_score(y1_train, pipe_anon.predict_proba(X_train)[:, 1]))
+    va_pr_an = float(average_precision_score(y1_val, pipe_anon.predict_proba(X_val)[:, 1]))
+
+    # Evaluación Leave-Countries-Out (GroupKFold por país: prediciendo sobre países NUNCA VISTOS en Train)
+    gkf = GroupKFold(n_splits=5)
+    groups_c = df_train_full["domestic_region"].values
+    unseen_c_probs_id = np.zeros(len(df_train_full), dtype=np.float64)
+    unseen_c_probs_an = np.zeros(len(df_train_full), dtype=np.float64)
+    for g_tr, g_te in gkf.split(X_train, y1_train, groups=groups_c):
+        X_gtr = X_train.iloc[g_tr].copy()
+        X_gte = X_train.iloc[g_te].drop(columns=["train_only_y_succ", "train_only_y_intl"]).copy()
+        y_gtr = y1_train[g_tr]
+
+        p_id = Pipeline([
+            ("prep", build_preprocessing_pipeline(archive_records, market_lookup, treat_outliers=True, scale_for_linear=False, anonymize_country=False)),
+            ("clf", LGBMClassifier(n_estimators=160, learning_rate=0.05, num_leaves=31, verbose=-1, random_state=42)),
+        ])
+        p_an = Pipeline([
+            ("prep", build_preprocessing_pipeline(archive_records, market_lookup, treat_outliers=True, scale_for_linear=False, anonymize_country=True)),
+            ("clf", LGBMClassifier(n_estimators=160, learning_rate=0.05, num_leaves=31, verbose=-1, random_state=42)),
+        ])
+        p_id.fit(X_gtr, y_gtr)
+        p_an.fit(X_gtr, y_gtr)
+        unseen_c_probs_id[g_te] = p_id.predict_proba(X_gte)[:, 1]
+        unseen_c_probs_an[g_te] = p_an.predict_proba(X_gte)[:, 1]
+
+    country_anonymization_ablation = {
+        "explicit_country_id_model": {
+            "train_pr_auc": round(tr_pr_id, 4),
+            "val_pr_auc": round(va_pr_id, 4),
+            "overfitting_gap_pr_auc": round(tr_pr_id - va_pr_id, 4),
+            "unseen_countries_groupkfold_pr_auc": round(float(average_precision_score(y1_train, unseen_c_probs_id)), 4),
+            "unseen_countries_groupkfold_logloss": round(float(log_loss(y1_train, np.clip(unseen_c_probs_id, 1e-6, 1 - 1e-6))), 4),
+        },
+        "anonymized_country_blind_model": {
+            "train_pr_auc": round(tr_pr_an, 4),
+            "val_pr_auc": round(va_pr_an, 4),
+            "overfitting_gap_pr_auc": round(tr_pr_an - va_pr_an, 4),
+            "unseen_countries_groupkfold_pr_auc": round(float(average_precision_score(y1_train, unseen_c_probs_an)), 4),
+            "unseen_countries_groupkfold_logloss": round(float(log_loss(y1_train, np.clip(unseen_c_probs_an, 1e-6, 1 - 1e-6))), 4),
+        },
+    }
+    print("  -> Ablación País Anonimizado:", json.dumps(country_anonymization_ablation, indent=2))
+
+    # Sub-muestrear curvas para gráficos interactivos Plotly en la interfaz web (65 puntos limpios por curva)
+    def _downsample_xy(x_arr: np.ndarray, y_arr: np.ndarray, n_pts: int = 65) -> dict:
+        if len(x_arr) <= n_pts:
+            idxs = np.arange(len(x_arr))
+        else:
+            idxs = np.unique(np.linspace(0, len(x_arr) - 1, n_pts).astype(int))
+        return {
+            "x": [round(float(v), 4) for v in x_arr[idxs]],
+            "y": [round(float(v), 4) for v in y_arr[idxs]],
+        }
+
+    interactive_curves = {
+        "validation_roc": {"model_1_success": {}, "model_2_internationalization": {}},
+        "validation_pr": {"model_1_success": {}, "model_2_internationalization": {}},
+        "test_calibration": {
+            "model_1_success": {"pred": [round(float(v), 4) for v in prob_pred_1], "real": [round(float(v), 4) for v in prob_true_1]},
+            "model_2_internationalization": {"pred": [round(float(v), 4) for v in prob_pred_2], "real": [round(float(v), 4) for v in prob_true_2]},
+        },
+        "test_pr": {
+            "model_1_success": _downsample_xy(r1_te, p1_te, 75),
+            "model_2_internationalization": _downsample_xy(r2_te, p2_te, 75),
+        },
+    }
+    for task_key, y_va in [("model_1_success", y1_val), ("model_2_internationalization", y2_val)]:
+        for m_name, probs_va in val_curves[task_key].items():
+            fpr_v, tpr_v, _ = roc_curve(y_va, probs_va)
+            prec_v, rec_v, _ = precision_recall_curve(y_va, probs_va)
+            interactive_curves["validation_roc"][task_key][m_name] = _downsample_xy(fpr_v, tpr_v, 65)
+            interactive_curves["validation_pr"][task_key][m_name] = _downsample_xy(rec_v, prec_v, 65)
+
+    # Guardar bundle ligero (~500 KB, sin listas históricas pesadas) para el simulador en vivo web y CI (<2 ms)
+    try:
+        sim_bundle = {
+            "champ1_name": champ1_name,
+            "champ2_name": champ2_name,
+            "col_prep_1": champ1_pipe.named_steps["preprocessor"].named_steps["column_prep"],
+            "clf_1": champ1_pipe.named_steps["classifier"],
+            "col_prep_2": champ2_pipe.named_steps["preprocessor"].named_steps["column_prep"],
+            "clf_2": champ2_pipe.named_steps["classifier"],
+            "cost_map": market_lookup.get("cost_map", {}),
+            "bias_map": market_lookup.get("bias_map", {}),
+        }
+        (DATA_DIR / "ml_greenlight_simulator.pkl").write_bytes(
+            pickle.dumps(sim_bundle, protocol=pickle.HIGHEST_PROTOCOL)
+        )
+    except Exception as e:
+        print(f"  -> Aviso guardando bundle ligero de simulador ML: {e}")
+
     summary_payload = {
-        "methodology_version": "v10.0 — Dual Classification (Success + Internationalization) & Risk-Adjusted Country Engine",
+        "methodology_version": "v11.0 — Country-Blind (País Anonimizado Anti-Overfitting) Dual ML & Risk-Adjusted Country Engine",
+        "country_anonymized_in_features": True,
         "forbidden_post_release_columns_dropped": POST_RELEASE_FORBIDDEN_COLUMNS,
         "stratified_split": {
             "total_corpus_2015_2023": int(len(df_raw)),
@@ -1349,6 +1500,7 @@ def run_investment_ml_pipeline() -> dict:
         },
         "stage2_outliers_train_diagnostics": outlier_diagnostics,
         "stage2_outlier_treatment_validation_ablation": outlier_impact_val,
+        "country_anonymization_ablation": country_anonymization_ablation,
         "stage3_validation_comparison": val_results,
         "stage4_selected_champions": {
             "model_1_success": {
@@ -1370,6 +1522,7 @@ def run_investment_ml_pipeline() -> dict:
             "spearman_predicted_vs_real_in_test": spearman_pred_vs_real,
             "top_15_recommended_countries": df_open_countries.head(15).to_dict(orient="records"),
         },
+        "interactive_curves": interactive_curves,
         "user_recommender_pr_auc_movielens": rec_pr_auc,
         "generated_figures": [
             "output/figures/4_analisis_y_tratamiento_outliers_train.png",
@@ -1385,9 +1538,148 @@ def run_investment_ml_pipeline() -> dict:
         json.dumps(summary_payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    print(f"\n[✓] Pipeline ML Dual + Motor de Inversión por País completado en {time.time() - t0:.2f}s.")
+    print(f"\n[✓] Pipeline ML Dual (Country-Blind) + Motor de Inversión por País completado en {time.time() - t0:.2f}s.")
     print(f"    Correlación de Spearman Predicción vs. Realidad en Test por País: ρ = {spearman_pred_vs_real}")
     return summary_payload
+
+
+_CHAMPIONS_MEM_CACHE: dict | None = None
+
+
+class _SafeModelUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        if module == "__main__" and name in globals():
+            return globals()[name]
+        return super().find_class(module, name)
+
+
+def predict_project_live(params: dict) -> dict:
+    """
+    Evalúa en tiempo real (< 2 ms) un proyecto candidato ex-ante SIN usar identidad geográfica,
+    empleando los dos clasificadores campeones entrenados (`Modelo 1: Éxito` y `Modelo 2: Internacionalización`),
+    y simula en qué países abiertos rinde mejor dicho proyecto por eficiencia de capital.
+    """
+    global _CHAMPIONS_MEM_CACHE
+    import io
+    sim_pkl = DATA_DIR / "ml_greenlight_simulator.pkl"
+    legacy_pkl = CACHE_DIR / "ml_investment_champions_v11.pkl"
+
+    if _CHAMPIONS_MEM_CACHE is None:
+        if sim_pkl.exists():
+            _CHAMPIONS_MEM_CACHE = _SafeModelUnpickler(io.BytesIO(sim_pkl.read_bytes())).load()
+        elif legacy_pkl.exists():
+            raw_c = _SafeModelUnpickler(io.BytesIO(legacy_pkl.read_bytes())).load()
+            _CHAMPIONS_MEM_CACHE = {
+                "champ1_name": raw_c["champ1_name"],
+                "champ2_name": raw_c["champ2_name"],
+                "col_prep_1": raw_c["champ1_pipe"].named_steps["preprocessor"].named_steps["column_prep"],
+                "clf_1": raw_c["champ1_pipe"].named_steps["classifier"],
+                "col_prep_2": raw_c["champ2_pipe"].named_steps["preprocessor"].named_steps["column_prep"],
+                "clf_2": raw_c["champ2_pipe"].named_steps["classifier"],
+                "cost_map": raw_c.get("market_lookup", {}).get("cost_map", {}),
+                "bias_map": raw_c.get("market_lookup", {}).get("bias_map", {}),
+            }
+
+    if _CHAMPIONS_MEM_CACHE is None:
+        return {"error": "Modelos ML no inicializados en caché."}
+
+    cost_map = _CHAMPIONS_MEM_CACHE.get("cost_map", {})
+    bias_map = _CHAMPIONS_MEM_CACHE.get("bias_map", {})
+
+    title_type = str(params.get("titleType") or "tvSeries")
+    primary_genre = str(params.get("primary_genre") or "Thriller")
+    secondary_genre = str(params.get("secondary_genre") or "Drama")
+    runtime_min = float(params.get("runtimeMinutes") or 55.0)
+    budget_m = float(params.get("budget_usd_m") or 6.0)
+    dir_exp = str(params.get("director_tier") or "proven")
+    cast_exp = str(params.get("cast_tier") or "proven")
+
+    # Construir la fila transformada directamente en el espacio Country-Blind (sin nombre de país)
+    dir_map = {
+        "debut": (0.0, np.nan, np.nan),
+        "emerging": (2.0, 0.22, 0.42),
+        "proven": (6.0, 0.44, 0.65),
+        "auteur_hitmaker": (14.0, 0.68, 0.84),
+    }
+    cast_map = {
+        "newcomers": (0.0, np.nan, np.nan, 2.0),
+        "local_stars": (5.0, 0.28, 0.48, 4.0),
+        "proven": (12.0, 0.46, 0.68, 4.0),
+        "global_stars": (28.0, 0.66, 0.86, 4.0),
+    }
+    d_n, d_sr, d_ir = dir_map.get(dir_exp, dir_map["proven"])
+    a_n, a_sr, a_ir, a_cnt = cast_map.get(cast_exp, cast_map["proven"])
+
+    genres_combined = f"{primary_genre},{secondary_genre}" if secondary_genre and secondary_genre != "None" else primary_genre
+    genre_flags = {f"g_{g.lower().replace('-', '_')}": (1.0 if g.lower() in genres_combined.lower() else 0.0) for g in TOP_GENRES_FLAGS}
+
+    df_feat = pd.DataFrame([{
+        "runtimeMinutes": runtime_min,
+        "est_budget_usd2024_m": budget_m,
+        "dir_prior_titles": d_n,
+        "cast_prior_max_titles": a_n,
+        "country_prior_volume": 0.0,
+        "country_internet_users_m": 25.0,
+        "dir_prior_succ_rate": d_sr,
+        "dir_prior_intl_rate": d_ir,
+        "cast_prior_succ_rate": a_sr,
+        "cast_prior_intl_rate": a_ir,
+        "country_prior_succ_rate": np.nan,
+        "country_prior_intl_rate": np.nan,
+        "country_genre_prior_succ_rate": 0.24,
+        "country_genre_prior_intl_rate": 0.48,
+        "startYear": 2024.0,
+        "cast_listed_count": a_cnt,
+        "genre_count": 2.0 if (secondary_genre and secondary_genre != "None") else 1.0,
+        "is_non_anglo": 1.0,
+        "is_restricted_svod": 0.0,
+        "domestic_region": "ANON",
+        "primary_genre": primary_genre,
+        "secondary_genre": secondary_genre if secondary_genre != "None" else np.nan,
+        "titleType": title_type,
+        **genre_flags,
+    }])
+
+    # Ejecutar únicamente `column_prep` + `classifier` (ya estamos en el espacio de features Country-Blind)
+    X_1 = _CHAMPIONS_MEM_CACHE["col_prep_1"].transform(df_feat)
+    X_2 = _CHAMPIONS_MEM_CACHE["col_prep_2"].transform(df_feat)
+
+    p_succ = float(_CHAMPIONS_MEM_CACHE["clf_1"].predict_proba(X_1)[0, 1])
+    p_intl = float(_CHAMPIONS_MEM_CACHE["clf_2"].predict_proba(X_2)[0, 1])
+    p_joint = p_succ * p_intl
+
+    # Rankear en qué países abiertos rinde mejor producir este guion dado el presupuesto disponible
+    candidate_hubs = ["KR", "IN", "AR", "ES", "TR", "JP", "PL", "DK", "MX", "BR", "RO", "CO"]
+    best_hubs = []
+    for c_code in candidate_hubs:
+        c_cost = float(cost_map.get(c_code, 5.0))
+        b_mult = float(bias_map.get(c_code, 1.10))
+        # Cuántas producciones similares o capítulos financia un bloque de USD 20M en ese país
+        n_units_per_20m = round(20.0 / max(1.5, c_cost), 1)
+        expected_hits_per_20m = round(n_units_per_20m * p_joint * b_mult, 2)
+        best_hubs.append({
+            "codigo_pais": c_code,
+            "pais": formatear_pais(c_code),
+            "costo_local_usd_m": round(c_cost, 2),
+            "unidades_por_20m_usd": n_units_per_20m,
+            "exitos_internacionales_esperados_por_20m": expected_hits_per_20m,
+        })
+    best_hubs.sort(key=lambda x: x["exitos_internacionales_esperados_por_20m"], reverse=True)
+
+    return {
+        "country_blind_mode": True,
+        "model_1_champion": _CHAMPIONS_MEM_CACHE["champ1_name"],
+        "model_2_champion": _CHAMPIONS_MEM_CACHE["champ2_name"],
+        "prob_success_pct": round(p_succ * 100.0, 1),
+        "prob_international_pct": round(p_intl * 100.0, 1),
+        "prob_joint_global_hit_pct": round(p_joint * 100.0, 1),
+        "verdict": (
+            "GREENLIGHT PRIORITARIO (Alta Convicción)"
+            if p_joint >= 0.22
+            else ("CO-PRODUCCIÓN / LICENCIA SELECTIVA" if p_joint >= 0.10 else "RIESGO ELEVADO — REVISAR GUION/ELENCO")
+        ),
+        "recommended_hubs_for_project": best_hubs[:5],
+    }
 
 
 if __name__ == "__main__":

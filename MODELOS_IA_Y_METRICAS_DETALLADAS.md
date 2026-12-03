@@ -211,12 +211,19 @@ Un clasificador aleatorio obtiene $\text{PR-AUC} = \text{Prevalencia}$ (`0,1477`
 
 Congelados los dos pipelines campeones y sus umbrales óptimos de Validation ($\tau_1^* = 0,2430$ para `XGBoost` en Modelo 1; $\tau_2^* = 0,3336$ para `LightGBM` en Modelo 2), los evaluamos **una única vez** sobre las **`8.009` obras reservadas del conjunto `Test (15%)`**:
 
-### 4.1. Métricas Definitivas sobre `Test (15%, N = 8.009)`
+### 4.1. Métricas Definitivas sobre `Test (15%, N = 8.009)` con País Anonimizado (`Country-Blind`)
 
-| Tarea y Campeón Seleccionado | `ROC-AUC` (Test) | **`PR-AUC` (Test)** | Lift `PR-AUC` vs. Azar | `F1-Score` (Test) | `Precision` (Test) | `Recall` (Test) | `Log-Loss` (Test) | `Brier Score` (Calibración) |
+> **🛡️ Diseño Anti-Overfitting (`Country-Blind`):** Tanto `Modelo 1` como `Modelo 2` evalúan cada obra **sin recibir el código del país (`domestic_region`) ni constantes exactas del país que actúen como huella digital (*proxy ID*)**. Los modelos juzgan puramente la obra por su metraje, formato, géneros, historial previo individual del director/elenco y banda macroeconómica gruesa.
+
+| Tarea y Campeón Seleccionado (`Country-Blind`) | `ROC-AUC` (Test) | **`PR-AUC` (Test)** | Lift `PR-AUC` vs. Azar | `F1-Score` (Test) | `Precision` (Test) | `Recall` (Test) | `Log-Loss` (Test) | `Brier Score` (Calibración) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Modelo 1 (Éxito) — `XGBoost`** | **0,8371** | **0,5050** | **3,42x** *(vs 0,1477)* | **0,5166** | **0,4464** | **0,6128** | **0,3146** | **0,0956** |
-| **Modelo 2 (Internacionalización) — `LightGBM`** | **0,8745** | **0,8137** | **2,46x** *(vs 0,3306)* | **0,7186** | **0,6774** | **0,7651** | **0,4003** | **0,1269** |
+| **Modelo 1 (Éxito) — `LightGBM (Country-Blind)`** | **0,8328** | **0,5149** | **3,49x** *(vs 0,1477)* | **0,5151** | **0,4741** | **0,5638** | **0,3157** | **0,0953** |
+| **Modelo 2 (Internacionalización) — `LightGBM (Country-Blind)`** | **0,8570** | **0,7885** | **2,39x** *(vs 0,3306)* | **0,6893** | **0,6809** | **0,6979** | **0,4246** | **0,1365** |
+
+### Ablación Anti-Overfitting: ¿Qué ocurre al anonimizar los países (`Country-Blind` vs. `Con ID de País`)?
+Probamos empíricamente qué ocurre al suprimir la identidad geográfica y las constantes únicas por país usando **Validación Cruzada por Grupos de Países (`GroupKFold`, evaluando sobre países 100% ausentes de `Train`)**:
+* **Con ID de País Explícito:** Memoriza ganadores pasados (`Train PR-AUC = 0,6517`, `Brecha Train-Val = 0,1270`), pero al enfrentar un **país emergente nuevo (`GroupKFold`)** cae a **`PR-AUC = 0,4325`** (`Log-Loss = 0,3422`).
+* **✅ Con País Anonimizado (`Country-Blind`, activo en producción):** Reduce la brecha de sobreajuste (`0,1188`, **`-6,5%` menos overfitting**), sube el `PR-AUC` en `Test` del Modelo 1 de `0,5050` a **`0,5149`**, mejora en **`+3,03 pp` (`PR-AUC = 0,4628`, `Log-Loss = 0,3315`)** la predicción sobre **países nuevos nunca vistos** y eleva la correlación de inversión en `Test` de `0,794` a **`Spearman ρ = 0,823`**.
 
 * **Ausencia total de sobreajuste (*Overfitting*):** Las métricas entre `Validation` y `Test` son virtualmente idénticas (incluso en Modelo 2 el `PR-AUC` sube levemente de `0,8038` en Validation a **`0,8137`** en Test).
 * **Matrices de Confusión en `Test`:**
