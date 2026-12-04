@@ -1,8 +1,8 @@
-# 🎬 Guía Sencilla y Completa del Proyecto: Netflix Global Analytics (v9.0)
+# 🎬 Guía Sencilla y Completa del Proyecto: Netflix Global Analytics (`v12.0`)
 
-Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus algoritmos matemáticos, econométricos y de Filtrado Colaborativo Real sin sesgos ni trampas metodológicas, y cómo usar la plataforma web.
+Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus modelos de Machine Learning con **Validación Cruzada `5-Fold K-Fold CV`**, su recomendador con **Filtrado Colaborativo Real (`MovieLens`)**, y cómo está diseñada su **interfaz minimalista centrada en los títulos**.
 
-> 📐 **¿Buscás el detalle matemático profundo, fórmulas, tablas comparativas `XGBoost` vs. `LightGBM` vs. `Random Forest` vs. `Regresión Logística`, tratamiento de outliers y curvas `PR-AUC`?** Consultá **[`MODELOS_IA_Y_METRICAS_DETALLADAS.md`](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**.
+> 📐 **¿Buscás el detalle matemático profundo, fórmulas, `5-Fold Stratified CV`, `Walk-Forward`, tablas comparativas `XGBoost` vs. `LightGBM` vs. `Random Forest` vs. `Regresión Logística`, anonimización `Country-Blind`, `TreeSHAP` y curvas `PR-AUC`?** Consultá **[`MODELOS_IA_Y_METRICAS_DETALLADAS.md`](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**.
 
 ---
 
@@ -37,7 +37,8 @@ Netflix/
 │   ├── rebuild_directors_countries_and_cf.py   • Inferencia de país productor real (0 XWW), 99.1% directores y CF MovieLens.
 │   ├── stage3_history_trends.py                • Etapa 3: Evolución del cine internacional del VHS al Streaming (>=5 regiones).
 │   ├── stage4_hubs_decision.py                 • Etapa 4: Hubs Tier 1, Co-Producción Madura, Joyas Low-Cost y Control Regulatorio.
-│   ├── stage5_recommender.py                   • Etapa 5: Motor Híbrido v9 (CF MovieLens 64d + Dual TF-IDF + SVD 96d + Grafo O(1)).
+│   ├── stage5_recommender.py                   • Etapa 5: Motor Híbrido (CF MovieLens 64d + Dual TF-IDF + SVD 96d + Grafo O(1)).
+│   ├── investment_ml_model.py                  • Pipeline Dual ML v12 (5-Fold CV + Walk-Forward + Country-Blind + Chain + TreeSHAP).
 │   ├── actor_graph.py                          • Red de Talentos: Grafo de 66.030 actores (1-Hop y 2-Hop) con caché binaria.
 │   ├── audit_budgets_and_bias.py               • Presupuestos en USD Constantes 2024 (CPI) + penetración empírica IMDb/ITU.
 │   ├── causal_and_genre_analytics.py           • Inferencia Causal Pre-Tratamiento (ATT +15.71 países) y robustez 2021-2024.
@@ -45,8 +46,8 @@ Netflix/
 │   ├── business_service.py / generar_graficos.py• Servicio dinámico y gráficos PNG/HTML 100% unificados.
 │   └── session_store.py / tmdb_client.py       • Persistencia SQLite LRU e integración TMDB en español.
 │
-├── tests/test_netflix_system.py                ✅ 10 PRUEBAS AUTOMÁTICAS DE CALIDAD
-└── web/                                        🖥️ INTERFAZ NETFLIX LIMPIA (index.html, css/netflix.css, js/ui_helpers.js, js/app.js)
+├── tests/test_netflix_system.py                ✅ 11 PRUEBAS AUTOMÁTICAS DE CALIDAD (Datos, API, Recomendador y Pipeline ML v12)
+└── web/                                        🖥️ INTERFAZ MINIMALISTA CENTRADA EN TÍTULOS (index.html, css/netflix.css, js/*.js)
 ```
 
 ---
@@ -80,15 +81,27 @@ Netflix/
 
 ---
 
-## 5. Comandos Rápidos
+## 5. Pipeline Dual de Machine Learning `v12.0` (`5-Fold K-Fold CV` + `Country-Blind` + `TreeSHAP`) y Diseño Minimalista
+
+1. **Predicción Ex-Ante de Éxito, Internacionalización y Ranking País (`src/investment_ml_model.py`):**
+   * Sobre `53.393` producciones (`2015–2023`), divide de forma estratificada en **`70% Train / 15% Validation / 15% Test`** antes de cualquier transformación y descarta las 11 variables post-estreno.
+   * **Validación Cruzada Estratificada `5-Fold CV` (`K=5`) sin fuga por fold:** Ajusta el preprocesador histórico, el `Pitch SVD 10d` y el `ColumnTransformer` estrictamente en los 4 folds de entrenamiento de cada iteración (`M1 LightGBM 0,5294 ± 0,0107`, `M1 XGBoost 0,5228 ± 0,0072`; `M2 LightGBM 0,7935 ± 0,0057`).
+   * **Anonimización `Country-Blind` + Grafo Pre-Estreno + `Classifier Chain` + `Walk-Forward`:** Oculta la bandera del país en $X$ para evitar sobreajuste (`+4,66 pp` de `PR-AUC` en `GroupKFold` sobre países nunca vistos: `0,4347 → 0,4813`), encadena fuera de muestra $\hat{P}(Y_1 \mid X, \hat{P}_{2,\text{oof}})$ y corona en **`Test (15%)`** a **`XGBoost Cost-Sensitive` (`PR-AUC = 0,5126`, `ROC-AUC = 0,8348`)**, **`LightGBM Cost-Sensitive` (`PR-AUC = 0,7927`, `ROC-AUC = 0,8602`)** y **`#1 KR - Corea del Sur`** en el Motor 3, con explicaciones exactas **`TreeSHAP`** en `< 1 ms`.
+2. **Interfaz Minimalista Centrada en Títulos (`web/`):**
+   * **Protagonismo del Título:** Hero tipográfico limpio, título siempre visible en reposo al pie de cada tarjeta (`.card-resting-scrim`), hover depurado y pósters editoriales minimalistas.
+   * **Ocultamiento de Información Secundaria (*Progressive Disclosure*):** Sin insignias ni botones innecesarios en barra superior (`Ctrl+D` reserva el debugger técnico), y con paneles desplegables `<details class="minimal-drawer">` para desplegar bajo demanda métricas secundarias del modal, simulador CAPEX, portafolio multi-país, laboratorio ML y causalidad.
+
+---
+
+## 6. Comandos Rápidos
 
 ```powershell
-# 1. Encender la plataforma web (http://127.0.0.1:8000 — Panel técnico oculto con Ctrl+D)
+# 1. Encender la plataforma web minimalista (http://127.0.0.1:8000 — Debugger técnico oculto con Ctrl+D)
 python run_app.py
 
-# 2. Correr las 10 pruebas automáticas de calidad
+# 2. Correr las 11 pruebas automáticas de calidad
 python -m unittest discover -s tests -v
 
-# 3. Ejecutar las 7 etapas completas del pipeline analítico
-python main.py --all
+# 3. Re-entrenar el pipeline ML v12.0 (70/15/15 + 5-Fold K-Fold CV + Walk-Forward + TreeSHAP)
+python src/investment_ml_model.py
 ```

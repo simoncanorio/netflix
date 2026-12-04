@@ -1870,28 +1870,21 @@ def get_poster_image(tconst: str, title: str = "", year: str = "", rating: str =
     if poster_url:
         return RedirectResponse(url=poster_url, status_code=307)
         
-    safe_title = (title[:24] + "...") if len(title) > 24 else title
-    safe_genres = (traducir_generos(genres)[:28] + "...") if len(traducir_generos(genres)) > 28 else traducir_generos(genres)
+    safe_title = (title[:22] + "…") if len(title) > 22 else title
+    safe_year = str(year or "")[:4]
     
     svg = f"""
     <svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
       <defs>
-        <linearGradient id="grad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" style="stop-color:#2a2a2a;stop-opacity:1" />
-          <stop offset="60%" style="stop-color:#141414;stop-opacity:1" />
-          <stop offset="100%" style="stop-color:#050505;stop-opacity:1" />
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#1e1e1e;stop-opacity:1" />
+          <stop offset="100%" style="stop-color:#0b0b0b;stop-opacity:1" />
         </linearGradient>
       </defs>
       <rect width="300" height="450" fill="url(#grad)" rx="8" />
-      <rect x="0" y="0" width="300" height="6" fill="#E50914" />
-      <text x="25" y="45" fill="#E50914" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="28" letter-spacing="1">N</text>
-      <circle cx="250" cy="40" r="22" fill="#221f1f" stroke="#E50914" stroke-width="2" />
-      <text x="250" y="45" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="12" text-anchor="middle">★ {rating or '7.5'}</text>
-      <text x="150" y="240" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="20" text-anchor="middle">{safe_title or 'Película'}</text>
-      <text x="150" y="270" fill="#E50914" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="13" text-anchor="middle">{year or '2024'}</text>
-      <text x="150" y="300" fill="#aaaaaa" font-family="Arial, Helvetica, sans-serif" font-size="11" text-anchor="middle">{safe_genres}</text>
-      <rect x="75" y="380" width="150" height="34" rx="4" fill="#E50914" />
-      <text x="150" y="402" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="12" text-anchor="middle">VER DETALLES</text>
+      <text x="24" y="42" fill="#E50914" font-family="Helvetica Neue, Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="1.5">N</text>
+      <text x="150" y="218" fill="#f5f5f5" font-family="Helvetica Neue, Arial, sans-serif" font-weight="800" font-size="21" text-anchor="middle">{safe_title or 'Título'}</text>
+      <text x="150" y="248" fill="#777777" font-family="Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="13" text-anchor="middle">{safe_year}</text>
     </svg>
     """
     return Response(content=svg, media_type="image/svg+xml")

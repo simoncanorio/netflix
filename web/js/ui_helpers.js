@@ -16,6 +16,17 @@ const BANDIT_IMPRESSION_STATE = {
 };
 
 function initAccessibilityAndTouchEnhancements() {
+  // Redimensionar automáticamente gráficos Plotly al desplegar cualquier acordeón minimalista (<details>)
+  document.querySelectorAll("details.minimal-drawer").forEach(det => {
+    det.addEventListener("toggle", () => {
+      if (det.open && typeof Plotly !== "undefined") {
+        setTimeout(() => {
+          det.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+        }, 40);
+      }
+    });
+  });
+
   // 1. Cerrar cualquier ventana modal activa al presionar la tecla Escape
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -196,12 +207,12 @@ async function loadAndRenderMLInvestmentLab() {
 
 function renderMLValidationCurvesPlotly(ml) {
   if (typeof Plotly === "undefined" || !ml.interactive_curves) return;
-  const palette = {
-    "1. Logistic Regression (L2)": { color: "#ff9f1c", dash: "dashdot", width: 1.8 },
-    "2. Decision Tree (CART)": { color: "#8d99ae", dash: "dot", width: 1.6 },
-    "3. Random Forest (Bagging)": { color: "#2a9d8f", dash: "dash", width: 2.0 },
-    "4. XGBoost (Gradient Boosting)": { color: "#4cc9f0", dash: "solid", width: 2.5 },
-    "5. LightGBM (Leaf-Wise GBDT)": { color: "#e50914", dash: "solid", width: 2.7 }
+  const getStyle = (mName) => {
+    if (mName.includes("Logistic")) return { color: "#ff9f1c", dash: "dashdot", width: 1.8 };
+    if (mName.includes("Decision Tree")) return { color: "#8d99ae", dash: "dot", width: 1.6 };
+    if (mName.includes("Random Forest")) return { color: "#2a9d8f", dash: "dash", width: 2.0 };
+    if (mName.includes("XGBoost")) return { color: "#4cc9f0", dash: "solid", width: 2.5 };
+    return { color: "#e50914", dash: "solid", width: 2.7 };
   };
 
   const baseLayout = (xTitle, yTitle) => ({
@@ -225,7 +236,7 @@ function renderMLValidationCurvesPlotly(ml) {
 
     if (prBox) {
       const prTraces = Object.entries(prDict).map(([mName, xy]) => {
-        const st = palette[mName] || { color: "#fff", dash: "solid", width: 2 };
+        const st = getStyle(mName);
         const prVal = metricsDict[mName]?.pr_auc?.toFixed(4) || "";
         return {
           x: xy.x,
@@ -247,7 +258,7 @@ function renderMLValidationCurvesPlotly(ml) {
 
     if (rocBox) {
       const rocTraces = Object.entries(rocDict).map(([mName, xy]) => {
-        const st = palette[mName] || { color: "#fff", dash: "solid", width: 2 };
+        const st = getStyle(mName);
         const aucVal = metricsDict[mName]?.roc_auc?.toFixed(4) || "";
         return {
           x: xy.x,
@@ -323,8 +334,8 @@ function renderMLTestRealityAndCalibration(ml) {
     const m2 = ml.stage4_selected_champions.model_2_internationalization;
     const cm1 = m1.test_confusion_matrix || [[0, 0], [0, 0]];
     const cm2 = m2.test_confusion_matrix || [[0, 0], [0, 0]];
-    const topF1 = (m1.top_features || []).slice(0, 5).map(f => `<span style="background:#1e1e1e; border:1px solid #333; padding:2px 7px; border-radius:4px; font-size:10.5px;">${f.feature}: <strong>${(f.importance_share * 100).toFixed(1)}%</strong></span>`).join(" ");
-    const topF2 = (m2.top_features || []).slice(0, 5).map(f => `<span style="background:#1e1e1e; border:1px solid #333; padding:2px 7px; border-radius:4px; font-size:10.5px;">${f.feature}: <strong>${(f.importance_share * 100).toFixed(1)}%</strong></span>`).join(" ");
+    const topF1 = (m1.top_features || []).slice(0, 5).map(f => `<span style="background:#1e1e1e; border:1px solid #333; padding:2px 7px; border-radius:4px; font-size:10.5px;">${f.feature}: <strong>|SHAP| ${Number(f.importance_share).toFixed(2)}</strong></span>`).join(" ");
+    const topF2 = (m2.top_features || []).slice(0, 5).map(f => `<span style="background:#1e1e1e; border:1px solid #333; padding:2px 7px; border-radius:4px; font-size:10.5px;">${f.feature}: <strong>|SHAP| ${Number(f.importance_share).toFixed(2)}</strong></span>`).join(" ");
 
     cmContainer.innerHTML = `
       <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px;">
@@ -353,16 +364,17 @@ function renderMLTablesAndOutliers(ml) {
   const box = document.getElementById("ml-validation-tables-container");
   if (!box) return;
 
-  const buildRows = (taskObj, champName) => Object.entries(taskObj || {}).map(([mName, d]) => {
+  const buildRows = (taskKey, taskObj, champName) => Object.entries(taskObj || {}).map(([mName, d]) => {
     const isWin = mName === champName;
+    const kf = ml.stratified_5fold_cv_on_train?.[taskKey]?.[mName];
+    const kfStr = kf ? `${kf.pr_auc_mean.toFixed(4)} ± ${kf.pr_auc_std.toFixed(3)}` : "—";
     return `
       <tr style="${isWin ? 'background:rgba(229,9,20,0.16); font-weight:700;' : ''}">
-        <td>${isWin ? "🏆 " : ""}${mName}</td>
-        <td>${d.roc_auc.toFixed(4)}</td>
+        <td>${isWin ? "🏆 " : ""}${mName.replace(/^\d+\.\s*/, "")}</td>
+        <td style="color:#9ad1ff;">${kfStr}</td>
         <td style="color:#46d369; font-weight:700;">${d.pr_auc.toFixed(4)}</td>
+        <td>${d.roc_auc.toFixed(4)}</td>
         <td>${d.f1_score.toFixed(4)}</td>
-        <td>${d.precision.toFixed(4)}</td>
-        <td>${d.recall.toFixed(4)}</td>
         <td>${d.log_loss.toFixed(4)}</td>
       </tr>
     `;
@@ -371,13 +383,23 @@ function renderMLTablesAndOutliers(ml) {
   const anon = ml.country_anonymization_ablation || {};
   const aId = anon.explicit_country_id_model || {};
   const aAn = anon.anonymized_country_blind_model || {};
+  const chainAb = ml.classifier_chain_joint_ablation || {};
+  const wfRows = (ml.walk_forward_temporal_validation || []).map(w => `
+    <tr>
+      <td><strong>${w.train_window} &rarr; ${w.test_year}</strong></td>
+      <td>${w.test_rows.toLocaleString()}</td>
+      <td style="color:#e50914; font-weight:700;">${w.m1_success_pr_auc.toFixed(4)} <span style="color:#777;">(base ${w.m1_success_base_rate.toFixed(2)})</span></td>
+      <td style="color:#46d369; font-weight:700;">${w.m2_intl_pr_auc.toFixed(4)} <span style="color:#777;">(base ${w.m2_intl_base_rate.toFixed(2)})</span></td>
+      <td>${w.m1_roc_auc.toFixed(4)} / ${w.m2_roc_auc.toFixed(4)}</td>
+    </tr>
+  `).join("");
+
   const outRows = (ml.stage2_outliers_train_diagnostics || []).slice(0, 5).map(o => `
     <tr>
       <td><code>${o.variable}</code></td>
       <td>${o.train_nulls.toLocaleString()}</td>
       <td>${o.min_train} / ${o.median_train} / ${o.max_train}</td>
       <td>${o.iqr_outliers_pct}%</td>
-      <td>${o.zscore_gt3_pct}%</td>
       <td style="color:#bbb;">${o.applied_strategy}</td>
     </tr>
   `).join("");
@@ -385,35 +407,32 @@ function renderMLTablesAndOutliers(ml) {
   box.innerHTML = `
     <div class="maps-analytics-grid" style="margin-bottom:14px;">
       <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
-        <h4 style="font-size:13px; margin-bottom:6px;">Comparativa en Validation (15%) — Modelo 1: Predicción de Éxito (Country-Blind)</h4>
+        <h4 style="font-size:13px; margin-bottom:6px;">5-Fold Stratified CV + Validation (15%) — Modelo 1: Éxito</h4>
         <table class="ml-mini-table">
-          <tr><th>Familia / Modelo</th><th>ROC-AUC</th><th>PR-AUC</th><th>F1</th><th>Prec</th><th>Recall</th><th>LogLoss</th></tr>
-          ${buildRows(ml.stage3_validation_comparison?.model_1_success, ml.stage4_selected_champions?.model_1_success?.selected_algorithm)}
+          <tr><th>Algoritmo</th><th>5-Fold PR-AUC (μ±σ)</th><th>Val PR-AUC</th><th>ROC-AUC</th><th>F1</th><th>LogLoss</th></tr>
+          ${buildRows("model_1_success", ml.stage3_validation_comparison?.model_1_success, ml.stage4_selected_champions?.model_1_success?.selected_algorithm)}
         </table>
       </div>
       <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
-        <h4 style="font-size:13px; margin-bottom:6px;">Comparativa en Validation (15%) — Modelo 2: Internacionalización (Country-Blind)</h4>
+        <h4 style="font-size:13px; margin-bottom:6px;">5-Fold Stratified CV + Validation (15%) — Modelo 2: Internacionalización</h4>
         <table class="ml-mini-table">
-          <tr><th>Familia / Modelo</th><th>ROC-AUC</th><th>PR-AUC</th><th>F1</th><th>Prec</th><th>Recall</th><th>LogLoss</th></tr>
-          ${buildRows(ml.stage3_validation_comparison?.model_2_internationalization, ml.stage4_selected_champions?.model_2_internationalization?.selected_algorithm)}
+          <tr><th>Algoritmo</th><th>5-Fold PR-AUC (μ±σ)</th><th>Val PR-AUC</th><th>ROC-AUC</th><th>F1</th><th>LogLoss</th></tr>
+          ${buildRows("model_2_internationalization", ml.stage3_validation_comparison?.model_2_internationalization, ml.stage4_selected_champions?.model_2_internationalization?.selected_algorithm)}
         </table>
       </div>
     </div>
-    <div class="maps-analytics-grid" style="margin-bottom:0;">
+    <div class="maps-analytics-grid" style="margin-bottom:14px;">
       <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
-        <h4 style="font-size:13px; margin-bottom:6px;">Diagnóstico de Outliers Calculado Exclusivamente en Train (70%)</h4>
+        <h4 style="font-size:13px; color:#9ad1ff; margin-bottom:6px;">⏳ Validación Temporal Walk-Forward (Ventana Expansiva 2015..t &rarr; t+1)</h4>
         <table class="ml-mini-table">
-          <tr><th>Variable</th><th>Nulos</th><th>Mín/Med/Máx</th><th>IQR%</th><th>|Z|>3%</th><th>Tratamiento en Pipeline</th></tr>
-          ${outRows}
+          <tr><th>Ventana Temporal</th><th>Obras Test</th><th>M1 Éxito PR-AUC</th><th>M2 Intl PR-AUC</th><th>ROC-AUC (M1 / M2)</th></tr>
+          ${wfRows}
         </table>
       </div>
       <div style="background:#121212; border:1px solid #262626; border-left:3px solid #ffc107; border-radius:6px; padding:12px;">
-        <h4 style="font-size:13px; color:#ffd54f; margin-bottom:6px;">🛡️ Prueba Anti-Overfitting: ¿Por qué anonimizamos el País de Origen?</h4>
-        <p style="font-size:11.5px; color:#bbb; line-height:1.5; margin-bottom:8px;">
-          Si el clasificador recibe códigos ISO (<code>KR</code>, <code>US</code>, <code>IN</code>) o constantes exactas del país, memoriza ganadores históricos y falla ante <strong>mercados emergentes nuevos</strong>. Al anonimizar el origen (<strong>Country-Blind</strong>):
-        </p>
-        <table class="ml-mini-table">
-          <tr><th>Representación en X</th><th>Brecha Overfit (Train - Val)</th><th>Países Nuevos (GroupKFold PR-AUC)</th><th>GroupKFold Log-Loss ↓</th></tr>
+        <h4 style="font-size:13px; color:#ffd54f; margin-bottom:6px;">🛡️ Anonimización de País (GroupKFold) + Classifier Chain</h4>
+        <table class="ml-mini-table" style="margin-bottom:8px;">
+          <tr><th>Representación en X</th><th>Gap Overfit</th><th>Países Nuevos (GroupKFold PR-AUC)</th><th>Log-Loss ↓</th></tr>
           <tr>
             <td>Con ID País Explícito</td>
             <td style="color:#ff8080;">${aId.overfitting_gap_pr_auc ?? "—"}</td>
@@ -427,7 +446,17 @@ function renderMLTablesAndOutliers(ml) {
             <td style="color:#46d369;">${aAn.unseen_countries_groupkfold_logloss ?? "—"}</td>
           </tr>
         </table>
+        <div style="font-size:11px; color:#bbb;">
+          🔗 <strong>Classifier Chain Out-of-Fold:</strong> PR-AUC Conjunto <strong>${chainAb.classifier_chain_val_joint_pr_auc ?? "—"}</strong> (Brier <strong>${chainAb.classifier_chain_val_brier ?? "—"}</strong> vs. producto independiente ${chainAb.independent_product_val_brier ?? "—"}).
+        </div>
       </div>
+    </div>
+    <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:12px; overflow-x:auto;">
+      <h4 style="font-size:13px; margin-bottom:6px;">Diagnóstico de Outliers Calculado Exclusivamente en Train (70%)</h4>
+      <table class="ml-mini-table">
+        <tr><th>Variable</th><th>Nulos en Train</th><th>Mín / Mediana / Máx</th><th>Outliers IQR%</th><th>Estrategia en Pipeline</th></tr>
+        ${outRows}
+      </table>
     </div>
   `;
 }
@@ -508,7 +537,9 @@ function initLiveMLProjectSimulator() {
         runtimeMinutes: Number(document.getElementById("ml-sim-runtime")?.value || 55),
         director_tier: document.getElementById("ml-sim-dir")?.value || "proven",
         cast_tier: document.getElementById("ml-sim-cast")?.value || "proven",
-        budget_usd_m: Number(budgetSlider?.value || 6.0)
+        budget_usd_m: Number(budgetSlider?.value || 6.0),
+        pitch_text: document.getElementById("ml-sim-pitch")?.value || "",
+        multimarket_cast: Boolean(document.getElementById("ml-sim-bridge")?.checked)
       };
       const res = await fetch(`${CONFIG.API_BASE}/api/investment-model/predict`, {
         method: "POST",
@@ -524,14 +555,29 @@ function initLiveMLProjectSimulator() {
         </span>
       `).join(" ");
 
+      const shapHtml = (pred.treeshap_local_drivers || []).slice(0, 5).map(s => {
+        const pos = s.shap_logodds >= 0;
+        const pctW = Math.min(100, Math.round(Math.abs(s.shap_logodds) * 90));
+        return `
+          <div style="display:grid; grid-template-columns:165px 1fr 56px; align-items:center; gap:8px; font-size:10.5px; margin-bottom:3px;">
+            <span style="color:#ccc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.factor}</span>
+            <div style="background:#252525; height:6px; border-radius:3px; overflow:hidden;">
+              <div style="width:${pctW}%; height:100%; background:${pos ? '#46d369' : '#ff6b6b'};"></div>
+            </div>
+            <strong style="text-align:right; color:${pos ? '#46d369' : '#ff6b6b'};">${pos ? '+' : ''}${s.shap_logodds}</strong>
+          </div>
+        `;
+      }).join("");
+
       outBox.innerHTML = `
         <div style="background:#181818; border:1px solid #303030; border-radius:6px; padding:10px 12px;">
           <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;">
-            <div><div style="font-size:10px; color:#999;">P(Éxito • M1)</div><strong style="font-size:17px; color:#e50914;">${pred.prob_success_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#999;">P(Éxito • Chain M1)</div><strong style="font-size:17px; color:#e50914;">${pred.prob_success_pct}%</strong></div>
             <div><div style="font-size:10px; color:#999;">P(Internacional • M2)</div><strong style="font-size:17px; color:#4cc9f0;">${pred.prob_international_pct}%</strong></div>
-            <div><div style="font-size:10px; color:#999;">Éxito Global Conjunto</div><strong style="font-size:17px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
+            <div><div style="font-size:10px; color:#999;">Éxito Conjunto Exacto</div><strong style="font-size:17px; color:#46d369;">${pred.prob_joint_global_hit_pct}%</strong></div>
           </div>
           <div style="font-size:11.5px; color:#ffd54f; font-weight:700; margin-bottom:6px;">Dictamen ML: ${pred.verdict}</div>
+          ${shapHtml ? `<div style="border-top:1px solid #292929; padding-top:6px; margin-bottom:7px;"><div style="font-size:10px; color:#999; text-transform:uppercase; margin-bottom:4px;">🔍 Explicabilidad Local TreeSHAP (Log-Odds):</div>${shapHtml}</div>` : ""}
           <div style="font-size:11px; color:#aaa; display:flex; flex-wrap:wrap; gap:6px;">Mejor retorno por USD 20M: ${hubsHtml}</div>
         </div>
       `;
@@ -542,4 +588,17 @@ function initLiveMLProjectSimulator() {
 
   runBtn.onclick = runPrediction;
   runPrediction();
+}
+
+function openMLModelsDrawer() {
+  const drawer = document.getElementById("drawer-ml-models");
+  if (drawer) {
+    drawer.open = true;
+    setTimeout(() => {
+      if (typeof Plotly !== "undefined") {
+        drawer.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el));
+      }
+      drawer.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }
 }

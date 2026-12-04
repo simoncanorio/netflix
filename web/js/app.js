@@ -376,15 +376,20 @@ function renderHero(hero, slideIdx = 0, totalSlides = 1) {
       : `TÍTULO DESTACADO GLOBAL • N° 1 EN STREAMING`;
   }
 
-  document.querySelector(".hero-title").textContent = hero.primaryTitle || "Título Destacado";
+  const titleEl = document.querySelector(".hero-title");
+  if (titleEl) titleEl.textContent = hero.primaryTitle || "Título Destacado";
   const matchEl = document.querySelector(".hero-match");
-  if (matchEl) matchEl.textContent = `${hero.match_pct || 98}% para vos`;
-  document.querySelector(".hero-year").textContent = hero.startYear || "2024";
-  document.querySelector(".hero-bayes").textContent = `★ ${hero.bayesian_rating || '8.6'} Bayes`;
-  document.querySelector(".hero-country").textContent = hero.pais_origen || "Internacional";
-  document.querySelector(".hero-genres").textContent = hero.genres_es || hero.genres || "Drama, Fantasía";
-  
-  document.querySelector(".hero-desc").textContent = hero.overview_es || "Una de las producciones más destacadas del catálogo internacional de Netflix.";
+  if (matchEl) matchEl.textContent = `${hero.match_pct || 98}% coincidencia`;
+  const yearEl = document.querySelector(".hero-year");
+  if (yearEl) yearEl.textContent = hero.startYear || "2024";
+  const bayesEl = document.querySelector(".hero-bayes");
+  if (bayesEl) bayesEl.textContent = `★ ${hero.bayesian_rating || '8.6'}`;
+  const countryEl = document.querySelector(".hero-country");
+  if (countryEl) countryEl.textContent = (hero.pais_origen || "Internacional").split(" - ").pop();
+  const genresEl = document.querySelector(".hero-genres");
+  if (genresEl) genresEl.textContent = hero.genres_es || hero.genres || "Drama";
+  const descEl = document.querySelector(".hero-desc");
+  if (descEl) descEl.textContent = hero.overview_es || "Una de las producciones más destacadas del catálogo internacional.";
 
   document.querySelector(".btn-hero-info").onclick = () => openModal(hero, false);
   document.querySelector(".btn-hero-play").onclick = () => openModal(hero, true);
@@ -438,7 +443,6 @@ function createCarouselElement(carouselData) {
   sec.innerHTML = `
     <div class="carousel-header">
       <h2 class="carousel-title">${carouselData.title}</h2>
-      ${carouselData.subtitle ? `<span class="carousel-subtitle">${carouselData.subtitle}</span>` : ""}
     </div>
     <div class="carousel-wrapper">
       <button class="carousel-btn left" aria-label="Anterior">&#10094;</button>
@@ -457,8 +461,8 @@ function createCarouselElement(carouselData) {
 
   const leftBtn = sec.querySelector(".carousel-btn.left");
   const rightBtn = sec.querySelector(".carousel-btn.right");
-  leftBtn.onclick = () => track.scrollBy({ left: -620, behavior: "smooth" });
-  rightBtn.onclick = () => track.scrollBy({ left: 620, behavior: "smooth" });
+  leftBtn.onclick = () => track.scrollBy({ left: -660, behavior: "smooth" });
+  rightBtn.onclick = () => track.scrollBy({ left: 660, behavior: "smooth" });
 
   return sec;
 }
@@ -475,19 +479,12 @@ function createMovieCard(movie, subtleEnter = false, rankNum = null) {
   const genresDisplay = movie.genres_es || movie.genres || "";
   const banditVariant = (STATE.userProfile.active_bandit_arm === "actor_focus") ? 1 : 0;
   const posterSrc = `${CONFIG.API_BASE}/api/poster/${movie.tconst}?title=${encodeURIComponent(movie.primaryTitle)}&year=${movie.startYear}&rating=${movie.bayesian_rating}&genres=${encodeURIComponent(genresDisplay)}&variant=${banditVariant}`;
-  const isSeriesBadge = (movie.is_series || movie.titleType === "tvSeries" || movie.titleType === "tvMiniSeries")
-    ? `<span style="background:#e50914; color:#fff; font-size:9px; font-weight:800; padding:1px 5px; border-radius:2px;">SERIE</span>`
-    : "";
 
   const rankSvgHtml = rankNum !== null
     ? `<svg class="top10-rank-svg" viewBox="0 0 110 200" aria-hidden="true">
          <text x="${rankNum === 10 ? '-4' : '18'}" y="172" font-size="${rankNum === 10 ? '138' : '176'}" font-weight="900"
-               font-family="Arial Black, Impact, sans-serif" fill="#141414" stroke="#6b6b6b" stroke-width="4.5" letter-spacing="-10">${rankNum}</text>
+               font-family="Arial Black, Impact, sans-serif" fill="#0d0d0d" stroke="#555" stroke-width="4" letter-spacing="-10">${rankNum}</text>
        </svg>`
-    : "";
-
-  const top10CornerHtml = (Number(movie.in_netflix_top10) === 1 && rankNum === null)
-    ? `<div class="card-top10-ribbon">TOP<br>10</div>`
     : "";
 
   const progressBarHtml = movie.progress_pct
@@ -496,26 +493,24 @@ function createMovieCard(movie, subtleEnter = false, rankNum = null) {
 
   card.innerHTML = `
     ${rankSvgHtml}
-    ${top10CornerHtml}
     <img class="poster-img" src="${posterSrc}" alt="${movie.primaryTitle}" loading="lazy" />
+    <div class="card-resting-scrim">
+      <div class="card-resting-title">${movie.primaryTitle}</div>
+    </div>
     ${progressBarHtml}
     <div class="card-overlay">
       <div class="card-title" title="${movie.primaryTitle}">${movie.primaryTitle}</div>
       <div class="card-meta">
-        <span style="color:#46d369; font-weight:800;">${movie.match_pct || 94}%</span>
         <span class="bayes-score">★ ${movie.bayesian_rating}</span>
+        <span>·</span>
         <span>${movie.startYear}</span>
-        ${isSeriesBadge}
       </div>
-      <div class="card-country">${movie.pais_origen || ''}</div>
-      <div class="card-genres">${genresDisplay}</div>
-      ${movie.explanation ? `<div class="explanation-badge">${movie.explanation}</div>` : ''}
       <div class="card-actions">
-        <button class="btn-card-action btn-play-card" title="Ver Tráiler / Reproducir">&#9658;</button>
+        <button class="btn-card-action btn-play-card" title="Reproducir">&#9658;</button>
         <button class="btn-card-action btn-list-card ${inList ? 'in-list' : ''}" title="${inList ? 'Quitar de Mi Lista' : 'Agregar a Mi Lista'}">${inList ? '&#10003;' : '+'}</button>
-        <button class="btn-card-action btn-like-card ${isLiked ? 'liked' : ''}" title="Me encanta (+8 pts)">&#128077;</button>
-        <button class="btn-card-action btn-dislike-card" title="No es para mí (ocultar y ajustar)">&#128078;</button>
-        <button class="btn-card-action btn-info-card" title="Más Información y Episodios">&#9432;</button>
+        <button class="btn-card-action btn-like-card ${isLiked ? 'liked' : ''}" title="Me gusta">&#128077;</button>
+        <button class="btn-card-action btn-dislike-card" style="display:none;" title="Ocultar">&#128078;</button>
+        <button class="btn-card-action btn-info-card" title="Detalles">&#9432;</button>
       </div>
     </div>
   `;
@@ -979,28 +974,28 @@ async function openModal(movie, autoplayTrailer = false, surpriseReasons = null)
   });
 
   const isTvGuess = movie.is_series || movie.titleType === "tvSeries" || movie.titleType === "tvMiniSeries";
-  document.getElementById("modal-type-badge").textContent = isTvGuess ? "SERIE DE TV" : "PELÍCULA";
+  document.getElementById("modal-type-badge").textContent = isTvGuess ? "SERIE" : "PELÍCULA";
   document.getElementById("modal-title").textContent = movie.primaryTitle;
-  document.getElementById("modal-match").textContent = `${movie.match_pct || 96}% para vos`;
-  document.getElementById("modal-bayes").textContent = `★ ${movie.bayesian_rating} Bayes`;
+  document.getElementById("modal-match").textContent = `${movie.match_pct || 96}% coincidencia`;
+  document.getElementById("modal-bayes").textContent = `★ ${movie.bayesian_rating}`;
   document.getElementById("modal-year").textContent = movie.startYear || "2024";
-  document.getElementById("modal-runtime").textContent = movie.runtimeMinutes ? `${movie.runtimeMinutes} min` : (isTvGuess ? "Serie por Episodios" : "Largometraje");
+  document.getElementById("modal-runtime").textContent = movie.runtimeMinutes ? `${movie.runtimeMinutes} min` : (isTvGuess ? "Serie" : "Película");
   document.getElementById("modal-country").textContent = movie.pais_origen || "Internacional";
   document.getElementById("modal-genres").textContent = movie.genres_es || movie.genres || "Drama";
   document.getElementById("modal-regiones").textContent = `${movie.num_regiones || 1} países`;
 
-  const hours = movie.netflix_horas_vistas ? `${(movie.netflix_horas_vistas / 1e6).toFixed(1)} Millones de Horas` : "En catálogo internacional";
+  const hours = movie.netflix_horas_vistas ? `${(movie.netflix_horas_vistas / 1e6).toFixed(1)} M horas` : "Catálogo internacional";
   document.getElementById("modal-hours").textContent = hours;
-  document.getElementById("modal-overview").textContent = movie.overview_es || "Cargando descripción oficial en español...";
+  document.getElementById("modal-overview").textContent = movie.overview_es || "Cargando sinopsis...";
 
   // Botón Mi Lista + Feedback 👍 / 👎 en Modal
   const modalListBtn = document.getElementById("modal-btn-list");
   const inList = STATE.myList.includes(movie.tconst);
-  modalListBtn.textContent = inList ? "✓ En Mi Lista" : "+ Agregar a Mi Lista";
+  modalListBtn.textContent = inList ? "✓ En Mi Lista" : "+ Mi Lista";
   modalListBtn.onclick = () => {
     toggleMyList(movie, null);
     const isNow = STATE.myList.includes(movie.tconst);
-    modalListBtn.textContent = isNow ? "✓ En Mi Lista" : "+ Agregar a Mi Lista";
+    modalListBtn.textContent = isNow ? "✓ En Mi Lista" : "+ Mi Lista";
   };
 
   const modalLikeBtn = document.getElementById("modal-btn-like");
@@ -1032,7 +1027,7 @@ async function openModal(movie, autoplayTrailer = false, surpriseReasons = null)
 
   // Botón Reproducir / Tráiler
   const playBtn = document.getElementById("modal-btn-play");
-  playBtn.innerHTML = "&#9658; Ver Tráiler Oficial / Reproducir";
+  playBtn.innerHTML = "&#9658; Reproducir";
   playBtn.onclick = () => playModalTrailer(movie.primaryTitle);
 
   const seriesSec = document.getElementById("modal-series-section");
@@ -1219,7 +1214,9 @@ function renderEpisodesList(episodes, seasonNum, hookEpNum = null) {
 
   const totalMin = episodes.reduce((acc, ep) => acc + (ep.runtime_minutes || 45), 0);
   const hours = (totalMin / 60).toFixed(1);
-  subEl.textContent = `Temporada ${seasonNum}: ${episodes.length} episodios • Duración acumulada: ${totalMin} min (${hours} h)`;
+  if (subEl) {
+    subEl.textContent = `Temporada ${seasonNum}: ${episodes.length} episodios • Duración acumulada: ${totalMin} min (${hours} h)`;
+  }
 
   renderSeasonSparkline(episodes, seasonNum, hookEpNum);
 

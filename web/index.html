@@ -11,12 +11,10 @@
 </head>
 <body>
 
-  <!-- BARRA SUPERIOR FIJA -->
+  <!-- BARRA SUPERIOR MINIMALISTA -->
   <nav class="navbar">
     <div class="nav-left">
-      <div class="logo" data-target="home" onclick="clearSearchAndGoHome()">
-        NETFLIX <span class="logo-badge">ANALYTICS</span>
-      </div>
+      <div class="logo" data-target="home" onclick="clearSearchAndGoHome()">NETFLIX</div>
       <ul class="nav-links">
         <li><a href="#" class="nav-link active" data-target="home">Inicio</a></li>
         <li>
@@ -24,29 +22,29 @@
             Mi Lista <span id="mylist-count-badge" class="nav-pill-count">0</span>
           </a>
         </li>
-        <li><a href="#" class="nav-link" data-target="business">Países con Mayor Potencial</a></li>
+        <li><a href="#" class="nav-link" data-target="business">Inversión Global</a></li>
       </ul>
     </div>
     
     <div class="nav-right">
       <div class="search-box" id="search-box-wrap">
         <span class="search-icon">&#128269;</span>
-        <input type="text" id="search-input" class="search-input" autocomplete="off" placeholder="Buscar película, actor, género o país...">
+        <input type="text" id="search-input" class="search-input" autocomplete="off" placeholder="Títulos, actores, géneros...">
         <button id="btn-clear-search" class="btn-clear-search" style="display:none;" title="Limpiar búsqueda">&#10005;</button>
         <div id="search-autocomplete" class="autocomplete-dropdown" style="display:none;"></div>
       </div>
 
-      <!-- Botón Grafo & IA oculto de la vista (el panel sigue disponible en segundo plano con Ctrl+D) -->
+      <!-- Botón Grafo & IA oculto de la vista (disponible con Ctrl+D) -->
       <button id="btn-toggle-debug" class="btn-debug" style="display:none;" aria-hidden="true">
         <span class="badge-signal" id="debug-score-val">0.0</span>
       </button>
 
-      <!-- SELECTOR DE PERFILES ("¿QUIÉN ESTÁ VIENDO AHORA?") -->
+      <!-- SELECTOR DE PERFILES MINIMALISTA -->
       <div class="profile-menu-wrap" id="profile-menu-wrap">
-        <button id="btn-profile-switcher" class="btn-profile-switcher" title="Cambiar perfil de usuario o reiniciar aprendizaje">
+        <button id="btn-profile-switcher" class="btn-profile-switcher" title="Cambiar perfil">
           <span id="active-profile-avatar" class="profile-avatar-pill">🎬</span>
-          <span id="active-profile-name" class="profile-name-label">Tu Perfil</span>
-          <span style="font-size:9px; color:#aaa;">&#9662;</span>
+          <span id="active-profile-name" class="profile-name-label" style="display:none;">Tu Perfil</span>
+          <span style="font-size:9px; color:#888;">&#9662;</span>
         </button>
         <div id="profile-dropdown" class="profile-dropdown" style="display:none;">
           <div class="profile-dropdown-title">¿Quién está viendo ahora?</div>
@@ -88,47 +86,45 @@
     
     <!-- CONTENEDOR NORMAL DE INICIO (SE OCULTA AL BUSCAR) -->
     <div id="home-catalog-view">
-      <!-- HERO BANNER DESTACADO (CARRUSEL ROTATIVO DINÁMICO + VISTA PREVIA) -->
+      <!-- HERO BANNER MINIMALISTA CENTRADO EN EL TÍTULO -->
       <section class="hero-banner" id="hero-banner">
         <div id="hero-bg-video-wrap" class="hero-bg-video-wrap" style="display:none;">
           <iframe id="hero-bg-iframe" src="" allow="autoplay; encrypted-media" tabindex="-1"></iframe>
         </div>
         <div class="hero-content" id="hero-content-box">
-          <div class="hero-tag" id="hero-tag-badge">TÍTULO DESTACADO GLOBAL • N° 1 EN STREAMING</div>
-          <h1 class="hero-title"><span class="skeleton-shimmer" style="display:inline-block; width:340px; height:48px; border-radius:6px;"></span></h1>
+          <div class="hero-tag" id="hero-tag-badge" style="display:none;"></div>
+          <h1 class="hero-title"><span class="skeleton-shimmer" style="display:inline-block; width:360px; height:56px; border-radius:6px;"></span></h1>
           <div class="hero-meta">
-            <span class="match-pill hero-match">98% para vos</span>
-            <span class="bayes-pill hero-bayes">★ 8.6 Bayes</span>
+            <span class="match-pill hero-match">98% coincidencia</span>
             <span class="hero-year">2024</span>
-            <span class="hit-pill">★ Hit Global</span>
             <span class="hero-country">Internacional</span>
-            <span class="hero-genres">Drama, Fantasía</span>
+            <span class="hero-genres">Drama</span>
+            <span class="bayes-pill hero-bayes" style="display:none;">★ 8.6</span>
           </div>
-          <p class="hero-desc">Preparando catálogo internacional personalizado...</p>
+          <p class="hero-desc">Preparando catálogo...</p>
           <div class="hero-actions">
-            <button class="btn-play btn-hero-play">&#9658; Ver Tráiler / Reproducir</button>
-            <button class="btn-info btn-hero-info">&#9432; Más información</button>
+            <button class="btn-play btn-hero-play">&#9658; Reproducir</button>
+            <button class="btn-info btn-hero-info">Más info</button>
           </div>
         </div>
 
         <div class="hero-right-controls">
-          <button id="btn-hero-preview-video" class="btn-hero-mute" style="display:none;" title="Activar/Detener vista previa de video en portada">
-            &#127902; Vista Previa
+          <button id="btn-hero-preview-video" class="btn-hero-mute" style="display:none;" title="Vista previa">
+            Vista previa
           </button>
           <div id="hero-dots" class="hero-dots"></div>
         </div>
         <div class="hero-fade-bottom"></div>
       </section>
 
-      <!-- BARRA RÁPIDA DE "ESTADOS DE ÁNIMO" (MOODS) -->
+      <!-- FILTRO MINIMALISTA DE EXPLORACIÓN -->
       <div class="home-mood-bar" id="home-mood-bar">
         <div class="mood-pills-left">
-          <span class="mood-bar-label">Explorar por clima:</span>
-          <button class="mood-pill active" data-mood="all">&#10024; Todo</button>
-          <button class="mood-pill" data-mood="short_intense">&#9889; Cortas (&lt;100 min)</button>
-          <button class="mood-pill" data-mood="non_anglo_gems">&#127757; Solo Internacional</button>
-          <button class="mood-pill" data-mood="top10_hits">&#128293; Fenómenos Top 10</button>
-          <button class="mood-pill" data-mood="mind_bending">&#129327; Tramas Complejas</button>
+          <button class="mood-pill active" data-mood="all">Todo</button>
+          <button class="mood-pill" data-mood="non_anglo_gems">Internacional</button>
+          <button class="mood-pill" data-mood="top10_hits">Top 10</button>
+          <button class="mood-pill" data-mood="short_intense">Menos de 100 min</button>
+          <button class="mood-pill" data-mood="mind_bending">Tramas complejas</button>
         </div>
       </div>
 
@@ -240,346 +236,201 @@
   </section>
 
   <!-- =========================================================================
-       3. SECCIÓN EJECUTIVA: PAÍSES CON MAYOR POTENCIAL
+       3. SECCIÓN EJECUTIVA MINIMALISTA: INVERSIÓN GLOBAL
        ========================================================================= -->
   <section class="section-business" id="section-business">
     <div class="business-top-bar">
       <div>
-        <span class="decision-badge">DATA SCIENCE & CORPORATE STRATEGY</span>
-        <h1 class="business-title" style="margin-top: 8px;">Decisión de Expansión Internacional: Próximo Hub de Producción</h1>
+        <span class="decision-badge" style="background:transparent; border:1px solid rgba(255,255,255,0.2); color:#bbb;">ESTRATEGIA GLOBAL</span>
+        <h1 class="business-title" style="margin-top: 6px;">Dónde Invertir en Producción Internacional</h1>
         <p class="business-subtitle">
-          Evaluación econométrica sobre <strong>132,887 títulos depurados de IMDb</strong> cruzados con <strong>72,712 millones de horas vistas</strong> en el Netflix Top 10 Oficial.
+          Síntesis ejecutiva sobre 132.887 obras auditadas y modelos predictivos sin fuga. Los análisis técnicos se despliegan bajo demanda.
         </p>
       </div>
       <div class="business-actions-bar">
-        <a href="/api/business/export-csv" class="btn-exec-export" download>
-          &#128229; Exportar Matriz (CSV)
-        </a>
-        <button class="btn-exec-print" onclick="window.print()">
-          &#128424; Reporte Ejecutivo (PDF)
+        <button class="btn-exec-print" style="border-color:#e50914; color:#fff; background:rgba(229,9,20,0.18);" onclick="if(typeof openMLModelsDrawer==='function'){openMLModelsDrawer();}">
+          Modelos ML &amp; PR-AUC
         </button>
-        <button class="btn-exec-print" style="border-color:#e50914; color:#ff8a8a;" onclick="document.getElementById('ml-models-lab-section')?.scrollIntoView({behavior:'smooth'})">
-          &#129504; Modelos ML &amp; Curvas PR-AUC
-        </button>
+        <a href="/api/business/export-csv" class="btn-exec-export" download>Exportar CSV</a>
+        <button class="btn-exec-print" onclick="window.print()">PDF</button>
       </div>
     </div>
 
-    <!-- CINTA DE KPIS GLOBALES MACRO -->
-    <div class="exec-kpi-ribbon">
-      <div class="exec-kpi-card">
-        <div class="exec-kpi-label">Universo Auditado (Post-Waterfall)</div>
-        <div class="exec-kpi-value">132,887 <span class="exec-kpi-unit">Títulos</span></div>
-        <div class="exec-kpi-sub">100% libres de ruido (&ge;100 votos)</div>
-      </div>
-      <div class="exec-kpi-card">
-        <div class="exec-kpi-label">Consumo Streaming Verificado</div>
-        <div class="exec-kpi-value" style="color: #e50914;">72,712 M <span class="exec-kpi-unit">Horas</span></div>
-        <div class="exec-kpi-sub">Cruce canónico Netflix Top 10</div>
-      </div>
-      <div class="exec-kpi-card">
-        <div class="exec-kpi-label">Benchmark Global de Calidad</div>
-        <div class="exec-kpi-value" style="color: #46d369;">★ 6.51 <span class="exec-kpi-unit">Bayes</span></div>
-        <div class="exec-kpi-sub">Alcance medio: 13.59 regiones</div>
-      </div>
-      <div class="exec-kpi-card">
-        <div class="exec-kpi-label">Efecto Doblaje Multi-Idioma</div>
-        <div class="exec-kpi-value" style="color: #ffc107;">2.45x <span class="exec-kpi-unit">Spillover</span></div>
-        <div class="exec-kpi-sub">Multiplicador de exportación (&ge;4 idiomas)</div>
-      </div>
+    <!-- KPIS MACRO SECUNDARIOS OCULTOS DE LA VISTA PRINCIPAL -->
+    <div class="exec-kpi-ribbon" style="display:none;">
+      <div class="exec-kpi-card"><div class="exec-kpi-value">132,887</div></div>
+      <div class="exec-kpi-card"><div class="exec-kpi-value">72,712 M</div></div>
+      <div class="exec-kpi-card"><div class="exec-kpi-value">★ 6.51</div></div>
+      <div class="exec-kpi-card"><div class="exec-kpi-value">2.45x</div></div>
     </div>
 
-    <!-- DICTAMEN DE DECISIÓN EJECUTIVA (ESCENARIO A vs B) -->
-    <div class="decision-card-hero">
+    <!-- DICTAMEN EJECUTIVO LIMPIO -->
+    <div class="decision-card-hero minimal-decision-hero">
       <div>
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
           <span class="decision-badge" id="biz-recommended-strategy">TIER 1 GLOBAL HUB</span>
-          <span style="font-size:12px; color:#46d369; font-weight:bold;">&#10004; RECOMENDACIÓN DE CAPITAL PRINCIPAL</span>
         </div>
         <h2 class="decision-country" id="biz-recommended-country">KR - Corea del Sur</h2>
-        <p style="color: #ccc; font-size: 14px; line-height: 1.65;" id="biz-justification">Cargando justificación...</p>
+        <p style="color: #bbb; font-size: 14px; line-height: 1.6; max-width: 780px;" id="biz-justification">Cargando síntesis...</p>
         
-        <div class="decision-metrics-grid">
+        <div class="decision-metrics-grid minimal-metrics-inline">
           <div class="decision-metric-box">
-            <div class="decision-metric-label">Rating Bayesiano Ponderado</div>
-            <div class="decision-metric-val" id="biz-metric-bayes">6.86 (+0.35 pts)</div>
+            <div class="decision-metric-label">Calidad Bayesiana</div>
+            <div class="decision-metric-val" id="biz-metric-bayes">6.89</div>
           </div>
           <div class="decision-metric-box">
-            <div class="decision-metric-label">Alcance de Exportación Promedio</div>
-            <div class="decision-metric-val" id="biz-metric-reach">20.7 (+7.1 regiones)</div>
+            <div class="decision-metric-label">Alcance Medio</div>
+            <div class="decision-metric-val" id="biz-metric-reach">18.9 regiones</div>
           </div>
           <div class="decision-metric-box">
-            <div class="decision-metric-label">Consumo en Streaming Global</div>
-            <div class="decision-metric-val" id="biz-metric-hours">2,894.3 Millones de Horas</div>
-          </div>
-          <div class="decision-metric-box">
-            <div class="decision-metric-label">Multiplicador por Doblaje</div>
-            <div class="decision-metric-val" style="color: #ffc107;">3.4x más mercados</div>
+            <div class="decision-metric-label">Horas Top 10</div>
+            <div class="decision-metric-val" id="biz-metric-hours">7,202.6 M</div>
           </div>
         </div>
-      </div>
 
-      <div style="background: rgba(0,0,0,0.55); padding: 22px; border-radius: 8px; border-left: 3px solid #ffc107;">
-        <h3 style="font-size: 13.5px; color: #ffc107; text-transform: uppercase; margin-bottom: 10px;">&#9888; Limitaciones de Negocio & Riesgos Operativos:</h3>
-        <ul id="biz-limits-list" style="list-style-type: square; padding-left: 18px; font-size: 12px; color: #bbb; line-height: 1.65;">
-          <!-- Limitaciones inyectadas -->
-        </ul>
-        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #333;">
-          <h4 style="font-size: 13px; color: #46d369; margin-bottom: 4px;">💎 Alternativa "Joya Escondida" (Escenario B - Co-Producción):</h4>
-          <p style="font-size: 11.5px; color: #aaa; line-height: 1.45;">
-            <strong>Dinamarca / India / España:</strong> Altísimo retorno en calidad crítica mediante acuerdos <em>First-Look</em> y licencias tempranas a un tercio del CAPEX de un estudio propio.
-          </p>
-        </div>
+        <details class="minimal-drawer" style="margin-top:14px;">
+          <summary>Ver riesgos operativos y alternativa Low-Cost (Escenario B)</summary>
+          <div style="padding-top:12px;">
+            <ul id="biz-limits-list" style="padding-left: 18px; font-size: 12.5px; color: #aaa; line-height: 1.6;"></ul>
+            <p style="font-size: 12px; color: #999; margin-top: 10px;">
+              <strong style="color:#46d369;">Alternativa First-Look Deals:</strong> Adquisición temprana de licencias exclusivas en mercados eficientes de bajo costo (&lt; USD 5M).
+            </p>
+          </div>
+        </details>
       </div>
     </div>
 
-    <!-- MAPA MUNDIAL INTERACTIVO Y MATRIZ DE CUADRANTES -->
+    <!-- VISTA PRINCIPAL LIMPIA: MAPA INTERACTIVO + FICHA DEL PAÍS SELECCIONADO -->
     <div class="maps-analytics-grid">
       <div class="map-card-container">
         <div class="map-card-header">
           <div>
-            <h3 style="font-size: 17px; font-weight: 700;">🌍 Mapa Mundial Interactivo de Potencial Audiovisual</h3>
-            <p style="font-size: 12px; color: #888;">Haz clic en cualquier país del mapa para inspeccionar su ficha técnica y top de películas</p>
+            <h3 style="font-size: 17px; font-weight: 700;">Mapa de Potencial Global</h3>
+            <p style="font-size: 12px; color: #777;">Seleccioná un país para explorar sus títulos destacados</p>
           </div>
           <div class="map-controls">
-            <label for="map-metric-select" style="font-size: 12px; color: #bbb;">Métrica:</label>
             <select id="map-metric-select" class="netflix-select">
-              <option value="potential_score">Índice de Potencial Global (0-100)</option>
-              <option value="bias_adjusted_score">Potencial Ajustado por Sesgo IMDb (0-100)</option>
-              <option value="eficiencia_horas_por_usd_m">Eficiencia Auditada (Horas Top 10 / USD 1M)</option>
-              <option value="rating_bayesiano_medio">Calidad Crítica (Rating Bayesiano)</option>
-              <option value="promedio_regiones">Alcance de Exportación (N° Regiones)</option>
-              <option value="millones_horas_netflix">Consumo Real (Millones Horas Top 10)</option>
-              <option value="multiplicador_doblaje">Multiplicador por Doblaje (Spillover)</option>
+              <option value="potential_score">Índice de Potencial (0-100)</option>
+              <option value="bias_adjusted_score">Potencial Ajustado s/Sesgo</option>
+              <option value="eficiencia_horas_por_usd_m">Eficiencia (Horas / USD 1M)</option>
+              <option value="rating_bayesiano_medio">Nota Bayesiana</option>
+              <option value="promedio_regiones">Regiones de Exportación</option>
+              <option value="millones_horas_netflix">Horas en Netflix Top 10</option>
             </select>
           </div>
         </div>
         <div id="world-map-plotly" class="plotly-chart-box"></div>
       </div>
 
-      <div class="map-card-container">
-        <div class="map-card-header">
-          <div>
-            <h3 style="font-size: 17px; font-weight: 700;">📊 Matriz Estratégica: Exportación (Reach) vs. Calidad (Bayes)</h3>
-            <p style="font-size: 12px; color: #888;">Tamaño de burbuja = Horas vistas en Netflix Top 10 | Clic en burbuja para inspeccionar país</p>
-          </div>
-        </div>
-        <div id="quadrant-scatter-plotly" class="plotly-chart-box"></div>
-      </div>
-    </div>
-
-    <!-- INSPECTOR INTERACTIVO DE PAÍS Y MATRIZ DE DOBLAJE -->
-    <div class="maps-analytics-grid">
-      <!-- FICHA EJECUTIVA DEL PAÍS SELECCIONADO -->
+      <!-- FICHA LIMPIA DEL PAÍS Y SUS TÍTULOS -->
       <div class="map-card-container" id="country-inspector-card">
         <div class="map-card-header">
           <div>
-            <span class="decision-badge" id="insp-strategy-badge" style="font-size:10px;">SELECCIONA UN PAÍS EN EL MAPA O TABLA</span>
-            <h3 id="insp-country-title" style="font-size: 22px; font-weight: 800; margin-top: 6px;">KR - Corea del Sur</h3>
+            <span class="decision-badge" id="insp-strategy-badge" style="font-size:10px;">PAÍS SELECCIONADO</span>
+            <h3 id="insp-country-title" style="font-size: 24px; font-weight: 800; margin-top: 6px;">KR - Corea del Sur</h3>
           </div>
           <button id="insp-btn-open-carousel" class="btn-play" style="padding: 8px 14px; font-size: 12.5px;">
-            &#127916; Abrir Carrusel en Inicio
+            Ver títulos en Inicio
           </button>
+        </div>
+
+        <div style="margin-top: 8px; margin-bottom: 16px;">
+          <div style="font-size: 11.5px; color: #999; font-weight: 600; margin-bottom: 10px; letter-spacing: 0.4px; text-transform: uppercase;">
+            Títulos emblemáticos del país
+          </div>
+          <div id="insp-mini-movies" class="insp-mini-grid"></div>
         </div>
 
         <div class="inspector-bars-box">
           <div class="insp-bar-row">
-            <div class="insp-bar-labels">
-              <span>Calidad Crítica (Rating Bayesiano vs. 6.51 Global)</span>
-              <strong id="insp-val-bayes" style="color:#46d369;">★ 6.86</strong>
-            </div>
+            <div class="insp-bar-labels"><span>Calidad Bayesiana</span><strong id="insp-val-bayes" style="color:#46d369;">★ 6.89</strong></div>
             <div class="insp-bar-track"><div id="insp-fill-bayes" class="insp-bar-fill" style="width:78%; background:#46d369;"></div></div>
           </div>
           <div class="insp-bar-row">
-            <div class="insp-bar-labels">
-              <span>Alcance Internacional (Regiones vs. 13.6 Global)</span>
-              <strong id="insp-val-reach" style="color:#e50914;">20.7 países</strong>
-            </div>
+            <div class="insp-bar-labels"><span>Alcance Internacional</span><strong id="insp-val-reach" style="color:#e50914;">18.9 regiones</strong></div>
             <div class="insp-bar-track"><div id="insp-fill-reach" class="insp-bar-fill" style="width:82%; background:#e50914;"></div></div>
           </div>
           <div class="insp-bar-row">
-            <div class="insp-bar-labels">
-              <span>Multiplicador por Doblaje (&ge;4 idiomas vs. Subtitulado)</span>
-              <strong id="insp-val-dub" style="color:#ffc107;">3.4x alcance</strong>
-            </div>
+            <div class="insp-bar-labels"><span>Multiplicador por Localización</span><strong id="insp-val-dub" style="color:#ffc107;">2.8x</strong></div>
             <div class="insp-bar-track"><div id="insp-fill-dub" class="insp-bar-fill" style="width:85%; background:#ffc107;"></div></div>
           </div>
         </div>
 
-        <div style="margin-top: 16px;">
-          <div style="font-size: 12px; color: #aaa; font-weight: bold; margin-bottom: 10px; text-transform: uppercase;">
-            Top Producciones Emblemáticas del País (Clic para ver ficha):
-          </div>
-          <div id="insp-mini-movies" class="insp-mini-grid">
-            <!-- Mini tarjetas del país -->
-          </div>
-        </div>
-
-        <!-- SIMULADOR DE PRESUPUESTO Y RETORNO (CAPEX / ROI CALCULATOR CON COSTOS AUDITADOS TMDB) -->
-        <div style="margin-top: 18px; background: #121212; border: 1px solid #2b2b2b; border-left: 3px solid #46d369; border-radius: 6px; padding: 14px 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <strong style="font-size: 12.5px; color: #fff;">💰 Simulador CAPEX / ROI (Costos Reales TMDB):</strong>
-            <span id="roi-budget-label" style="color: #46d369; font-weight: 900; font-size: 15px;">USD 50M</span>
-          </div>
-          <div id="roi-audit-meta" style="font-size: 10.5px; color: #9e9e9e; margin-bottom: 8px;">
-            Costo mediano auditado TMDB: <strong style="color:#ddd;">USD 7.96M/título</strong> vs. USD 22M Hollywood • Ajuste sesgo IMDb: <strong style="color:#ffc107;">1.15x</strong>
-          </div>
-          <input type="range" id="roi-budget-slider" min="10" max="150" step="5" value="50" style="width: 100%; accent-color: #e50914; cursor: pointer;">
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; text-align: center;">
-            <div style="background: #1a1a1a; padding: 8px; border-radius: 4px;">
-              <div style="font-size: 10px; color: #888;">Títulos Originales / Deals</div>
-              <strong id="roi-titles-val" style="font-size: 14px; color: #fff;">~8 producciones</strong>
+        <details class="minimal-drawer" style="margin-top:12px;">
+          <summary>Simulador CAPEX / ROI del país</summary>
+          <div style="padding-top: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+              <strong style="font-size: 12px; color: #ddd;">Presupuesto Asignado:</strong>
+              <span id="roi-budget-label" style="color: #46d369; font-weight: 800; font-size: 14px;">USD 50M</span>
             </div>
-            <div style="background: #1a1a1a; padding: 8px; border-radius: 4px;">
-              <div style="font-size: 10px; color: #888;">Impacto Global Proyectado</div>
-              <strong id="roi-hours-val" style="font-size: 14px; color: #e50914;">~340M Horas</strong>
-            </div>
-            <div style="background: #1a1a1a; padding: 8px; border-radius: 4px;">
-              <div style="font-size: 10px; color: #888;">Ahorro vs. Hollywood</div>
-              <strong id="roi-saving-val" style="font-size: 14px; color: #ffc107;">-62% Costo/Hora</strong>
+            <div id="roi-audit-meta" style="font-size: 10.5px; color: #888; margin-bottom: 8px;"></div>
+            <input type="range" id="roi-budget-slider" min="10" max="150" step="5" value="50" style="width: 100%; accent-color: #e50914; cursor: pointer;">
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; text-align: center;">
+              <div style="background: #141414; padding: 7px; border-radius: 4px;"><div style="font-size: 10px; color: #777;">Producciones</div><strong id="roi-titles-val" style="font-size: 13px;">~8</strong></div>
+              <div style="background: #141414; padding: 7px; border-radius: 4px;"><div style="font-size: 10px; color: #777;">Horas Proy.</div><strong id="roi-hours-val" style="font-size: 13px; color: #e50914;">~340M</strong></div>
+              <div style="background: #141414; padding: 7px; border-radius: 4px;"><div style="font-size: 10px; color: #777;">vs. Hollywood</div><strong id="roi-saving-val" style="font-size: 13px; color: #ffc107;">-62%</strong></div>
             </div>
           </div>
-        </div>
-      </div>
-
-      <!-- GRÁFICO DE IMPACTO DE LOCALIZACIÓN MULTI-IDIOMA VS SUBTITULADO SIMPLE -->
-      <div class="map-card-container">
-        <div class="map-card-header">
-          <div>
-            <h3 style="font-size: 17px; font-weight: 700;">🗣️ Impacto de Localización Multi-Idioma (&ge;4 idiomas en title.akas)</h3>
-            <p style="font-size: 12px; color: #888;">Expansión del alcance de países por localización internacional (proxy de doblaje/subtitulado comercial)</p>
-          </div>
-        </div>
-        <div id="dubbing-bar-plotly" class="plotly-chart-box" style="height: 270px;"></div>
-
-        <!-- CAJA DE INFERENCIA CAUSAL (CONTROL DE ENDOGENEIDAD CEM) -->
-        <div id="causal-dubbing-box" class="causal-inference-box">
-          <strong>🧪 Inferencia Causal (Coarsened Exact Matching):</strong> Calculando efecto neto aislando fama previa...
-        </div>
-
-        <!-- COMPARADOR HEAD-TO-HEAD ENTRE 2 PAÍSES -->
-        <div style="margin-top: 16px; border-top: 1px solid #2a2a2a; padding-top: 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-            <strong style="font-size: 13px; color: #fff;">⚔️ Comparador Head-to-Head de Mercados:</strong>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <select id="h2h-select-a" class="netflix-select" style="font-size: 11.5px; padding: 4px 8px;"></select>
-              <span style="color: #e50914; font-weight: bold; font-size: 11px;">VS</span>
-              <select id="h2h-select-b" class="netflix-select" style="font-size: 11.5px; padding: 4px 8px;"></select>
-            </div>
-          </div>
-          <div id="h2h-comparison-box" style="background: #121212; border: 1px solid #292929; border-radius: 6px; padding: 12px; font-size: 12px;">
-            <!-- Comparación inyectada dinámicamente -->
-          </div>
-        </div>
+        </details>
       </div>
     </div>
 
-    <!-- MATRIZ DE ESPECIALIZACIÓN CULTURAL PAÍS × GÉNERO ("QUÉ FILMAR EN CADA HUB") -->
-    <div class="map-card-container" style="margin-bottom: 34px;">
-      <div class="map-card-header">
-        <div>
-          <span class="decision-badge" style="background:rgba(255,193,7,0.16); border:1px solid #ffc107; color:#ffd54f; margin-bottom:6px;">VENTAJA COMPARATIVA POR GÉNERO</span>
-          <h3 style="font-size: 18px; font-weight: 800;">🎬 Matriz de Especialización Cultural (País &times; Género): ¿Qué producir en cada mercado?</h3>
-          <p style="font-size: 12.5px; color: #888;">Índice combinado (0–100) de calidad crítica bayesiana, derrame internacional y tracción en streaming por género dentro de cada país</p>
-        </div>
-      </div>
-      <div id="country-genre-heatmap-plotly" class="plotly-chart-box" style="height: 380px;"></div>
-      <div id="flagship-genres-strip" class="flagship-genres-strip"></div>
-    </div>
-
-    <!-- EVOLUCIÓN HISTÓRICA DE ERAS TECNOLÓGICAS Y AUDITORÍA DE CONSIGNA -->
-    <div class="maps-analytics-grid">
-      <div class="map-card-container">
-        <div class="map-card-header">
-          <div>
-            <h3 style="font-size: 17px; font-weight: 700;">📈 Evolución Histórica: ¿Cambio Tecnológico o Calidad de Producto?</h3>
-            <p style="font-size: 12px; color: #888;">Tasa de exportación internacional (&ge;5 regiones en title.akas) a través de las 4 eras tecnológicas (1980–2024)</p>
-          </div>
-        </div>
-        <div id="history-eras-plotly" class="plotly-chart-box" style="height: 320px;"></div>
-      </div>
-
-      <div class="map-card-container">
-        <div class="map-card-header">
-          <div>
-            <h3 style="font-size: 17px; font-weight: 700;">⚙️ Ingeniería Big Data & Cumplimiento de las 6 Reglas de Negocio</h3>
-            <p style="font-size: 12px; color: #888;">Métricas de optimización de memoria, prevención de explosión 1:N y control de sesgos</p>
-          </div>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; color: #ccc; margin-top: 6px;">
-          <div class="funnel-step" style="margin-bottom:0;">
-            <div><strong>1. Optimización de Memoria & Parquet Snappy</strong><div style="font-size:11px; color:#888;">Downcasting (int16, int32, category) con DuckDB C++</div></div>
-            <span style="color:#46d369; font-weight:bold;">218 MB &rarr; 27.4 MB (-87%)</span>
-          </div>
-          <div class="funnel-step" style="margin-bottom:0;">
-            <div><strong>2. Join 1:1 Sin Multiplicación de Filas</strong><div style="font-size:11px; color:#888;">Pre-agregación de 40M de filas en title.akas a grano tconst</div></div>
-            <span style="color:#46d369; font-weight:bold;">0% Duplicación</span>
-          </div>
-          <div class="funnel-step" style="margin-bottom:0;">
-            <div><strong>3. Limpieza de Anomalías Temporales y Homónimos</strong><div style="font-size:11px; color:#888;">Filtro de series con fechas inconsistentes (ej. BYU Weekly) + Desambiguación Top 10</div></div>
-            <span style="color:#ffc107; font-weight:bold;">2,805 Depurados</span>
-          </div>
-          <div class="funnel-step" style="margin-bottom:0;">
-            <div><strong>4. Datos Faltantes Identificados (Regla #5)</strong><div style="font-size:11px; color:#888;">CAPEX confidencial por episodio y Churn Rate por país</div></div>
-            <span style="color:#e50914; font-weight:bold;">Proxy: TMDB Budget & Top 10</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- FUNNEL DE CASCADA POBLACIONAL -->
-    <div class="waterfall-container">
-      <h3 style="font-size: 18px; margin-bottom: 6px;">Auditoría de Población y Filtros (Waterfall Funnel)</h3>
-      <p style="color: #888; font-size: 12px; margin-bottom: 16px;">Trazabilidad rigurosa de filas retenidas y desambiguación canónica para evitar sesgos muestrales:</p>
-      <div id="waterfall-funnel-container">
-        <!-- Pasos del Funnel inyectados -->
-      </div>
-    </div>
-
-    <!-- OPTIMIZADOR AUTOMÁTICO DE PORTAFOLIO MULTI-PAÍS (CAPEX GLOBAL) -->
-    <div class="map-card-container" id="portfolio-optimizer-card" style="margin-bottom: 34px; border-left: 4px solid #e50914;">
-      <div class="map-card-header">
-        <div>
-          <span class="decision-badge" style="background:rgba(70,211,105,0.18); border:1px solid #46d369; color:#46d369; margin-bottom:6px;">ASIGNACIÓN ÓPTIMA DE CAPITAL MULTI-PAÍS</span>
-          <h3 style="font-size: 19px; font-weight: 800;">🌐 Optimizador de Portafolio Internacional (Escenario A + Escenario B)</h3>
-          <p style="font-size: 12.5px; color: #999;">Distribuye automáticamente un presupuesto global diversificando entre Hubs Propios y Licencias de Joyas Escondidas según costos reales TMDB y potencial sin sesgo</p>
-        </div>
-        <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-          <div>
-            <label for="portfolio-mode-select" style="font-size:11px; color:#aaa; display:block; margin-bottom:3px;">Perfil de Cartera:</label>
-            <select id="portfolio-mode-select" class="netflix-select">
-              <option value="balanced">Equilibrado (Hubs + Joyas)</option>
-              <option value="efficiency">Máxima Eficiencia (Horas / USD)</option>
-              <option value="scale">Escala Masiva (Priorizar Hubs Tier 1)</option>
-            </select>
-          </div>
-          <div style="min-width:210px;">
-            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
-              <span style="color:#aaa;">CAPEX Global:</span>
-              <strong id="portfolio-budget-val" style="color:#46d369; font-size:14px;">USD 150M</strong>
+    <!-- DESPLEGABLE 1: PORTAFOLIO CAPEX, CUADRANTES Y MATRIZ PAÍS × GÉNERO (OCULTO POR DEFECTO) -->
+    <details class="minimal-drawer minimal-section-drawer" id="drawer-portfolio-genres">
+      <summary>Asignación de Portafolio Multi-País, Cuadrantes y Especialización por Género</summary>
+      <div class="minimal-drawer-body">
+        <div class="map-card-container" id="portfolio-optimizer-card" style="margin-bottom: 24px; border-left: 3px solid #e50914;">
+          <div class="map-card-header">
+            <div>
+              <h3 style="font-size: 18px; font-weight: 800;">Optimizador de Portafolio Internacional (Escenario A + B)</h3>
+              <p style="font-size: 12px; color: #888;">Distribución óptima de CAPEX según costos reales USD 2024 y potencial ajustado</p>
             </div>
-            <input type="range" id="portfolio-budget-slider" min="40" max="400" step="10" value="150" style="width:100%; accent-color:#e50914; cursor:pointer;">
+            <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+              <select id="portfolio-mode-select" class="netflix-select">
+                <option value="balanced">Equilibrado (Hubs + Joyas)</option>
+                <option value="efficiency">Máxima Eficiencia (Horas / USD)</option>
+                <option value="scale">Escala Masiva (Hubs Tier 1)</option>
+              </select>
+              <div style="min-width:190px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
+                  <span style="color:#aaa;">CAPEX:</span><strong id="portfolio-budget-val" style="color:#46d369;">USD 150M</strong>
+                </div>
+                <input type="range" id="portfolio-budget-slider" min="40" max="400" step="10" value="150" style="width:100%; accent-color:#e50914; cursor:pointer;">
+              </div>
+            </div>
+          </div>
+          <div id="portfolio-summary-strip" class="portfolio-summary-strip"></div>
+          <div id="portfolio-stacked-bar" class="portfolio-alloc-bar"></div>
+          <div id="portfolio-cards-grid" class="portfolio-cards-grid"></div>
+        </div>
+
+        <div class="maps-analytics-grid" style="margin-bottom:0;">
+          <div class="map-card-container">
+            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">Matriz Exportación vs. Calidad Bayesiana</h3>
+            <div id="quadrant-scatter-plotly" class="plotly-chart-box"></div>
+          </div>
+          <div class="map-card-container">
+            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">Especialización Cultural (País &times; Género)</h3>
+            <div id="country-genre-heatmap-plotly" class="plotly-chart-box" style="height: 320px;"></div>
+            <div id="flagship-genres-strip" class="flagship-genres-strip"></div>
           </div>
         </div>
       </div>
+    </details>
 
-      <div id="portfolio-summary-strip" class="portfolio-summary-strip"></div>
-      <div id="portfolio-stacked-bar" class="portfolio-alloc-bar"></div>
-      <div id="portfolio-cards-grid" class="portfolio-cards-grid"></div>
-    </div>
-
-    <!-- =======================================================================
-         LABORATORIO DE MACHINE LEARNING DUAL: MODELO 1 (ÉXITO) + MODELO 2 (INTERNACIONALIZACIÓN)
-         SPLIT ESTRATIFICADO 70/15/15 • PAÍS ANONIMIZADO ANTI-OVERFITTING • CURVAS PR-AUC
-         ======================================================================= -->
-    <div class="map-card-container ml-lab-wrapper" id="ml-models-lab-section" style="margin-bottom: 34px; border-left: 4px solid #46d369;">
+    <!-- DESPLEGABLE 2: LABORATORIO DE MACHINE LEARNING (K-FOLDS, PR-AUC & SIMULADOR TREESHAP) -->
+    <details class="minimal-drawer minimal-section-drawer" id="drawer-ml-models">
+      <summary>Modelos de Machine Learning (5-Fold K-Fold CV, Curvas PR-AUC, Walk-Forward y Simulador en Vivo)</summary>
+      <div class="minimal-drawer-body">
+        <div class="map-card-container ml-lab-wrapper" id="ml-models-lab-section" style="margin-bottom: 0; border-left: 3px solid #46d369;">
       <div class="map-card-header" style="align-items: flex-start;">
         <div>
           <span class="decision-badge" style="background:rgba(229,9,20,0.2); border:1px solid #e50914; color:#ff8080; margin-bottom:6px;">
-            PIPELINE ML SUPERVISADO SIN DATA LEAKAGE • SPLIT 70% TRAIN / 15% VAL / 15% TEST • PAÍS ANONIMIZADO
+            PIPELINE ML v12.0 • 5-FOLD STRATIFIED CV + WALK-FORWARD + CLASSIFIER CHAIN + GRAFO + TREESHAP
           </span>
-          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning (XGBoost &amp; LightGBM), Curvas PR-AUC y Simulador Ex-Ante</h3>
-          <p style="font-size: 12.5px; color: #999; max-width: 920px; margin-top: 4px;">
-            Las películas se evalúan <strong>anonimizando su país de origen (Country-Blind)</strong> dentro de <code>Pipelines</code> y <code>ColumnTransformers</code> ajustados solo en <strong>Train (70%)</strong> para impedir memorización geográfica. Luego, el Motor 3 cruza $\hat{P}(\text{Éxito}) \times \hat{P}(\text{Internacionalización})$ con costos reales USD 2024 y los contrasta contra el conjunto reservado <strong>Test (15%)</strong>.
+          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning (K-Folds, Grafo Pre-Estreno, NLP &amp; TreeSHAP)</h3>
+          <p style="font-size: 12.5px; color: #999; max-width: 940px; margin-top: 4px;">
+            Evalúa proyectos <strong>Country-Blind (país anonimizado)</strong> combinando <strong>Stratified 5-Fold CV</strong> sobre Train (70%), <strong>Validación Temporal Walk-Forward</strong>, topología de <strong>Grafo Pre-Estreno</strong>, <strong>Embeddings SVD de Premisa</strong>, <strong>Pesos Sensibles al Costo</strong>, <strong>Classifier Chain</strong> ($\hat{P}(Y_1 \mid X, \hat{P}_2)$) y explicabilidad exacta <strong>TreeSHAP</strong>.
           </p>
         </div>
       </div>
@@ -610,10 +461,10 @@
 
       <!-- PESTAÑAS INTERACTIVAS DEL LABORATORIO ML -->
       <div class="ml-tabs-bar">
-        <button class="ml-tab-btn active" data-mltab="pr_roc">1. Curvas PR-AUC &amp; ROC (5 Modelos)</button>
-        <button class="ml-tab-btn" data-mltab="test_reality">2. Test (15%): Calibración, Confusión y Realidad por País</button>
-        <button class="ml-tab-btn" data-mltab="tables_outliers">3. Tablas Validation, Outliers (IQR/Z) &amp; Anonimización</button>
-        <button class="ml-tab-btn" data-mltab="simulator_rec">4. Simulador Greenlight en Vivo &amp; Recomendador MovieLens</button>
+        <button class="ml-tab-btn active" data-mltab="pr_roc">1. Curvas PR-AUC &amp; ROC (5 Familias)</button>
+        <button class="ml-tab-btn" data-mltab="test_reality">2. Test (15%), Calibración, TreeSHAP &amp; Países</button>
+        <button class="ml-tab-btn" data-mltab="tables_outliers">3. 5-Fold K-Fold CV, Walk-Forward, Outliers &amp; Anonimización</button>
+        <button class="ml-tab-btn" data-mltab="simulator_rec">4. Simulador Greenlight + TreeSHAP en Vivo &amp; MovieLens</button>
       </div>
 
       <!-- PANEL 1: CURVAS PR-AUC Y ROC SUPERPUESTAS -->
@@ -726,6 +577,16 @@
                   <option value="global_stars">Elenco Multi-Estelar Internacional</option>
                 </select>
               </div>
+              <div style="grid-column: 1 / -1;">
+                <label>Logline / Premisa Pre-Producción (analizado por Embeddings SVD 10d)</label>
+                <input type="text" id="ml-sim-pitch" class="netflix-select" value="Juego clandestino de supervivencia y conspiración financiera internacional" style="width:100%;">
+              </div>
+            </div>
+            <div style="margin-top:8px; font-size:11.5px; color:#ccc;">
+              <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="ml-sim-bridge" checked style="accent-color:#46d369;">
+                🌐 Co-Producción con Elenco Puente Multi-Mercado (Grafo Transfronterizo Pre-Estreno)
+              </label>
             </div>
             <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
               <div style="flex:1; min-width:180px;">
@@ -748,15 +609,47 @@
         </div>
       </div>
     </div>
+      </div>
+    </details>
 
-    <!-- TABLA DE RANKING DE POTENCIAL CON BUSCADOR RÁPIDO Y ORDENAMIENTO POR COLUMNA -->
-    <div class="ranking-table-container">
-      <div style="padding: 16px 20px; background: #161616; border-bottom: 1px solid #2a2a2a; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <h3 style="font-size: 16px;">Ranking de Mercados Internacionales por Índice de Potencial (2015-2024)</h3>
-          <span style="font-size: 12px; color: #888;">Haz clic en cualquier encabezado de columna para ordenar o en una fila para inspeccionar el país</span>
+    <!-- DESPLEGABLE 3: METODOLOGÍA ECONOMÉTRICA, CAUSALIDAD, HISTORIA Y CASCADA DE DATOS (OCULTO POR DEFECTO) -->
+    <details class="minimal-drawer minimal-section-drawer" id="drawer-methodology">
+      <summary>Metodología Econométrica, Efecto Causal del Doblaje, Evolución Histórica y Cascada de Datos</summary>
+      <div class="minimal-drawer-body">
+        <div class="maps-analytics-grid" style="margin-bottom: 18px;">
+          <div class="map-card-container">
+            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">Impacto de Localización Multi-Idioma (&ge;4 idiomas)</h3>
+            <div id="dubbing-bar-plotly" class="plotly-chart-box" style="height: 240px;"></div>
+            <div id="causal-dubbing-box" class="causal-inference-box"></div>
+            <div style="margin-top: 12px; border-top: 1px solid #242424; padding-top: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+                <strong style="font-size: 12.5px; color: #ddd;">Comparador entre Mercados:</strong>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                  <select id="h2h-select-a" class="netflix-select" style="font-size: 11px;"></select>
+                  <span style="color: #888; font-size: 11px;">vs</span>
+                  <select id="h2h-select-b" class="netflix-select" style="font-size: 11px;"></select>
+                </div>
+              </div>
+              <div id="h2h-comparison-box" style="background: #111; border: 1px solid #242424; border-radius: 6px; padding: 10px; font-size: 12px;"></div>
+            </div>
+          </div>
+          <div class="map-card-container">
+            <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 6px;">Evolución Histórica por Eras Tecnológicas (1980–2024)</h3>
+            <div id="history-eras-plotly" class="plotly-chart-box" style="height: 280px;"></div>
+          </div>
         </div>
-        <input type="text" id="country-table-filter" class="netflix-select" placeholder="Filtrar país o estrategia..." style="width: 240px;">
+        <div class="waterfall-container" style="margin-bottom: 0;">
+          <h3 style="font-size: 16px; margin-bottom: 8px;">Cascada de Depuración Poblacional (Waterfall)</h3>
+          <div id="waterfall-funnel-container"></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- TABLA EJECUTIVA LIMPIA -->
+    <div class="ranking-table-container" style="margin-top: 18px;">
+      <div style="padding: 16px 20px; background: #121212; border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <h3 style="font-size: 16px; font-weight: 700;">Ranking de Mercados Internacionales</h3>
+        <input type="text" id="country-table-filter" class="netflix-select" placeholder="Filtrar país..." style="width: 220px;">
       </div>
       <div style="overflow-x:auto;">
         <table class="ranking-table" id="exec-ranking-table">
@@ -765,18 +658,16 @@
               <th>#</th>
               <th class="sortable" data-sort="pais">País &#8597;</th>
               <th class="sortable active-sort" data-sort="potential_score">Potencial &#9662;</th>
-              <th class="sortable" data-sort="bias_adjusted_score">Potencial s/Sesgo &#8597;</th>
-              <th class="sortable" data-sort="median_budget_usd_m">Costo TMDB &#8597;</th>
-              <th class="sortable" data-sort="rating_bayesiano_medio">Rating Bayes &#8597;</th>
+              <th class="sortable" data-sort="bias_adjusted_score">s/Sesgo &#8597;</th>
+              <th class="sortable" data-sort="median_budget_usd_m">Costo USD &#8597;</th>
+              <th class="sortable" data-sort="rating_bayesiano_medio">Nota &#8597;</th>
               <th class="sortable" data-sort="promedio_regiones">Regiones &#8597;</th>
               <th class="sortable" data-sort="multiplicador_doblaje">Doblaje &#8597;</th>
               <th class="sortable" data-sort="millones_horas_netflix">Horas Top 10 &#8597;</th>
-              <th>Estrategia Recomendada</th>
+              <th>Estrategia</th>
             </tr>
           </thead>
-          <tbody id="ranking-table-body">
-            <!-- Filas de países inyectadas -->
-          </tbody>
+          <tbody id="ranking-table-body"></tbody>
         </table>
       </div>
     </div>
@@ -784,106 +675,92 @@
   </section>
 
   <!-- =========================================================================
-       4. MODAL DE DETALLE (CON TRÁILER YOUTUBE, GRAFO Y HOOK EPISODE EN SERIES)
+       4. MODAL DE DETALLE MINIMALISTA (FOCO EN TÍTULO, SINOPSIS Y REPARTO)
        ========================================================================= -->
   <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-box">
       <button class="modal-close" onclick="closeModal()">&#10005;</button>
-      <div class="modal-hero" id="modal-hero-banner" style="background: linear-gradient(135deg, #222, #000);">
+      <div class="modal-hero" id="modal-hero-banner" style="background: linear-gradient(135deg, #1b1b1b, #000);">
         <div class="modal-hero-gradient"></div>
 
-        <!-- CONTENEDOR DE VIDEO TRÁILER YOUTUBE EMBEBIDO -->
         <div id="modal-trailer-container" class="modal-trailer-container" style="display: none;">
           <iframe id="modal-trailer-iframe" src="" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-          <button class="btn-close-trailer" onclick="stopModalTrailer()">&#10005; Cerrar Tráiler</button>
+          <button class="btn-close-trailer" onclick="stopModalTrailer()">&#10005; Cerrar</button>
         </div>
 
         <div class="modal-hero-content" id="modal-hero-content">
           <div id="modal-type-badge" class="modal-type-badge">PELÍCULA</div>
-          <h2 id="modal-title" style="font-size: 32px; font-weight: 800; margin-bottom: 12px;">Título</h2>
+          <h2 id="modal-title" class="modal-main-title">Título</h2>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <button class="btn-play" id="modal-btn-play">&#9658; Reproducir / Ver Tráiler</button>
-            <button class="btn-info" id="modal-btn-list">+ Agregar a Mi Lista</button>
-            <button class="btn-modal-feedback" id="modal-btn-like" title="Me encanta (+8 pts de afinidad)">&#128077; Me gusta</button>
-            <button class="btn-modal-feedback" id="modal-btn-dislike" title="No es para mí (penalizar y ocultar)">&#128078; No me interesa</button>
+            <button class="btn-play" id="modal-btn-play">&#9658; Reproducir</button>
+            <button class="btn-info" id="modal-btn-list">+ Mi Lista</button>
+            <button class="btn-modal-feedback" id="modal-btn-like" title="Me gusta">&#128077;</button>
+            <button class="btn-modal-feedback" id="modal-btn-dislike" title="No me interesa">&#128078;</button>
           </div>
         </div>
       </div>
 
       <div class="modal-body">
-        <!-- EXPLICACIÓN DE SORPRENDEME (VISIBLE CUANDO SE ABRE VÍA BOTÓN SORPRENDEME) -->
         <div id="modal-surprise-box" class="surprise-reasons-box" style="display:none;"></div>
         <div class="modal-grid">
           <div>
-            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 16px; font-size: 13px; flex-wrap: wrap;">
-              <span id="modal-match" style="color: #46d369; font-weight: 800;">96% para vos</span>
-              <span id="modal-bayes" style="background: rgba(70,211,105,0.15); border: 1px solid #46d369; color: #46d369; padding: 1px 7px; border-radius: 3px; font-weight: bold;">★ 8.5 Bayes</span>
-              <span id="modal-year" style="color: #bbb;">2024</span>
-              <span id="modal-runtime" style="border: 1px solid #555; padding: 1px 6px; border-radius: 3px;">120 min</span>
-              <span style="background: #E50914; color: white; padding: 1px 6px; border-radius: 3px; font-weight: bold; font-size: 11px;">HD • ES</span>
+            <div class="modal-meta-line">
+              <span id="modal-match" style="color: #46d369; font-weight: 700;">96% coincidencia</span>
+              <span id="modal-year">2024</span>
+              <span id="modal-runtime">120 min</span>
+              <span id="modal-bayes" style="color: #e5e5e5; font-weight: 600;">★ 8.5</span>
             </div>
-            <p id="modal-overview" style="color: #eaeaea; font-size: 14.5px; line-height: 1.65; margin-bottom: 18px;">
-              Cargando descripción en español...
-            </p>
+            <p id="modal-overview" class="modal-synopsis-text">Cargando sinopsis...</p>
 
-            <!-- REPARTO INTERACTIVO Y GRAFO DE CO-ACTUACIÓN -->
-            <div id="modal-cast-section" class="modal-cast-box">
-              <div class="cast-label">🎭 Elenco Principal <span style="font-size:11px; color:#888; font-weight:normal;">(Clic en un actor para explorar su filmografía y reforzar tu grafo)</span>:</div>
+            <div id="modal-cast-section" class="modal-cast-box" style="background:transparent; border:none; padding:0;">
+              <div class="cast-label" style="color:#888; font-size:12px;">Elenco principal</div>
               <div id="modal-actors-pills" class="actor-pills-container"></div>
-              <div id="modal-graph-coactors" class="graph-coactors-box" style="display:none;">
-                <div class="cast-label" style="margin-top:10px; color:#ffc107;">🕸️ Actores conectados en el Grafo de Colaboración (2-Hop):</div>
-                <div id="modal-coactors-pills" class="actor-pills-container"></div>
-              </div>
             </div>
           </div>
 
-          <div style="border-left: 1px solid #2a2a2a; padding-left: 20px;">
-            <div class="modal-detail-item"><strong>País de Origen:</strong> <span id="modal-country">KR - Corea del Sur</span></div>
-            <div class="modal-detail-item"><strong>Géneros:</strong> <span id="modal-genres">Drama, Suspenso</span></div>
-            <div class="modal-detail-item"><strong>Dirección:</strong> <span id="modal-directors">En catálogo</span></div>
-            <div class="modal-detail-item"><strong>Difusión Global:</strong> <span id="modal-regiones">24 países</span></div>
-            <div class="modal-detail-item"><strong>Impacto Streaming:</strong> <span id="modal-hours">150 M Horas</span></div>
+          <div class="modal-credits-side">
+            <div class="modal-detail-item"><span class="credit-lbl">Dirección:</span> <span id="modal-directors">En catálogo</span></div>
+            <div class="modal-detail-item"><span class="credit-lbl">Origen:</span> <span id="modal-country">Internacional</span></div>
+            <div class="modal-detail-item"><span class="credit-lbl">Géneros:</span> <span id="modal-genres">Drama</span></div>
+
+            <details class="minimal-drawer" style="margin-top:12px;">
+              <summary>Métricas y red de talento</summary>
+              <div style="padding-top:8px; font-size:12px; color:#aaa;">
+                <div class="modal-detail-item"><span class="credit-lbl">Difusión:</span> <span id="modal-regiones">—</span></div>
+                <div class="modal-detail-item"><span class="credit-lbl">Streaming:</span> <span id="modal-hours">—</span></div>
+                <div id="modal-graph-coactors" class="graph-coactors-box" style="display:none; margin-top:8px;">
+                  <div style="font-size:11px; color:#aaa; margin-bottom:4px;">Co-estrellas conectadas (2-Hop):</div>
+                  <div id="modal-coactors-pills" class="actor-pills-container"></div>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
 
-        <!-- SECCIÓN DE TEMPORADAS, HOOK EPISODE Y EPISODIOS (EXCLUSIVA PARA SERIES) -->
+        <!-- EPISODIOS DE SERIES (MÉTRICAS DE RETENCIÓN PLEGADAS POR DEFECTO) -->
         <div id="modal-series-section" class="modal-series-section" style="display: none;">
-          
-          <!-- BANNER ANALÍTICO DE RETENCIÓN Y HOOK EPISODE -->
-          <div id="modal-hook-banner" class="hook-episode-banner">
-            <div class="hook-metric">
-              <span class="hook-label">🔥 Episodio Gancho (Hook Episode)</span>
-              <strong id="hook-ep-val" style="color: #fff; font-size: 14px;">Episodio 2</strong>
-            </div>
-            <div class="hook-metric">
-              <span class="hook-label">📈 Fidelidad de Temporada</span>
-              <strong id="hook-retention-val" style="color: #46d369; font-size: 14px;">95% Retención</strong>
-            </div>
-            <div class="hook-metric">
-              <span class="hook-label">📊 Dinámica de Audiencia</span>
-              <strong id="hook-trend-val" style="color: #ffc107; font-size: 12.5px;">In Crescendo</strong>
-            </div>
-          </div>
-
-          <!-- CURVA VISUAL DE CALIFICACIÓN POR EPISODIO DE LA TEMPORADA -->
-          <div id="modal-season-sparkline" class="season-sparkline-box"></div>
-
           <div class="series-episodes-header">
-            <div>
-              <h3 style="font-size: 20px; font-weight: 700;">Episodios y Duraciones</h3>
-              <span id="modal-series-subtitle" style="font-size: 12px; color: #999;">Selecciona una temporada para ver cada capítulo en español</span>
-            </div>
+            <h3 style="font-size: 20px; font-weight: 700;">Episodios</h3>
             <select id="modal-season-select" class="netflix-select"></select>
           </div>
-          <div id="modal-episodes-list" class="episodes-list-container">
-            <!-- Episodios inyectados dinámicamente -->
-          </div>
+
+          <details class="minimal-drawer" style="margin-bottom:14px;">
+            <summary>Ver análisis de retención y curva de temporada</summary>
+            <div style="padding-top:10px;">
+              <div id="modal-hook-banner" class="hook-episode-banner">
+                <div class="hook-metric"><span class="hook-label">Episodio Gancho</span><strong id="hook-ep-val">Episodio 2</strong></div>
+                <div class="hook-metric"><span class="hook-label">Fidelidad</span><strong id="hook-retention-val" style="color:#46d369;">95%</strong></div>
+                <div class="hook-metric"><span class="hook-label">Tendencia</span><strong id="hook-trend-val" style="color:#ffc107;">Estable</strong></div>
+              </div>
+              <div id="modal-season-sparkline" class="season-sparkline-box"></div>
+            </div>
+          </details>
+
+          <div id="modal-episodes-list" class="episodes-list-container"></div>
         </div>
 
-        <!-- GRILLA DE "MÁS TÍTULOS SIMILARES" DENTRO DEL MODAL -->
         <div id="modal-similar-section" class="modal-similar-section" style="display:none;">
-          <h3 style="font-size: 19px; font-weight: 700; margin-bottom: 4px;">Más títulos similares a este</h3>
-          <p style="font-size: 12px; color: #888; margin-bottom: 14px;">Seleccionados por similitud semántica de sinopsis, atmósfera y elenco</p>
+          <h3 style="font-size: 19px; font-weight: 700; margin-bottom: 14px;">Más títulos similares</h3>
           <div id="modal-similar-grid" class="modal-similar-grid"></div>
         </div>
 

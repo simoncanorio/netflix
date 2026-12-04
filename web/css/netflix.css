@@ -2542,3 +2542,365 @@ body {
   .ml-kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .ml-sim-form-grid { grid-template-columns: 1fr; }
 }
+
+/* ==============================================================================
+   REDISEÑO MINIMALISTA v12 (TITLE-FIRST, CERO RUIDO & DIVULGACIÓN PROGRESIVA)
+   ============================================================================== */
+body {
+  background-color: #0d0d0d;
+  letter-spacing: -0.01em;
+}
+
+.navbar {
+  height: 64px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.82) 0%, rgba(13, 13, 13, 0) 100%);
+}
+
+.navbar.scrolled {
+  background-color: rgba(13, 13, 13, 0.92);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.logo {
+  font-size: 26px;
+  letter-spacing: 2px;
+}
+
+.nav-link {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.nav-link:hover, .nav-link.active {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.search-input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 6px 14px 6px 32px;
+  width: 195px;
+  font-size: 12.5px;
+}
+
+.search-input:focus {
+  width: 255px;
+  background: rgba(0, 0, 0, 0.9);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.btn-profile-switcher {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+}
+
+/* Hero con máximo protagonismo tipográfico en el título */
+.hero-banner {
+  height: 78vh;
+  min-height: 500px;
+  margin-bottom: -36px;
+}
+
+.hero-content {
+  max-width: 680px;
+}
+
+.hero-title {
+  font-size: clamp(42px, 5.2vw, 66px);
+  font-weight: 900;
+  letter-spacing: -1.4px;
+  line-height: 1.02;
+  margin-bottom: 14px;
+  color: #ffffff;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.85);
+}
+
+.hero-meta {
+  gap: 12px;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 14px;
+}
+
+.hero-meta span:not(:last-child)::after {
+  content: "·";
+  margin-left: 12px;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.hero-desc {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.75);
+  max-width: 520px;
+  -webkit-line-clamp: 2;
+  margin-bottom: 22px;
+}
+
+.btn-play {
+  border-radius: 6px;
+  padding: 10px 22px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.btn-info {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  border-radius: 6px;
+  padding: 10px 20px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* Filtros minimalistas tipo pestañas limpias sin bordes pesados */
+.home-mood-bar {
+  padding: 8px 4% 18px 4%;
+}
+
+.mood-pills-left {
+  gap: 18px;
+}
+
+.mood-pill {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 4px 2px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.56);
+  font-weight: 500;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.mood-pill:hover {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.mood-pill.active {
+  background: transparent;
+  border-color: var(--netflix-red);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Carruseles y Tarjetas centradas en los Títulos */
+.carousel-section {
+  margin-bottom: 36px;
+}
+
+.carousel-title {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: #f5f5f5;
+}
+
+.carousel-track {
+  gap: 14px;
+  padding: 16px 0 22px 0;
+}
+
+.movie-card {
+  flex: 0 0 212px;
+  height: 318px;
+  border-radius: 8px;
+  background-color: #161616;
+  overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.2, 1, 0.3, 1), box-shadow 0.28s ease;
+}
+
+.movie-card.top10-ranked {
+  flex: 0 0 264px;
+  overflow: visible;
+  background: transparent;
+}
+
+.movie-card:hover {
+  transform: scale(1.06) translateY(-4px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85);
+}
+
+/* Título permanente en reposo al pie del póster para énfasis inmediato */
+.card-resting-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 36px 12px 11px 12px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(8, 8, 8, 0.82) 58%, rgba(8, 8, 8, 0.96) 100%);
+  border-radius: 0 0 8px 8px;
+  z-index: 4;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.movie-card.top10-ranked .card-resting-scrim {
+  left: 68px;
+}
+
+.card-resting-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #ffffff;
+  letter-spacing: -0.2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+
+.movie-card:hover .card-resting-scrim {
+  opacity: 0;
+}
+
+.card-overlay {
+  padding: 16px 13px 13px 13px;
+  background: linear-gradient(180deg, rgba(10, 10, 10, 0) 0%, rgba(10, 10, 10, 0.9) 35%, rgba(10, 10, 10, 0.98) 100%);
+  border-radius: 0 0 8px 8px;
+  gap: 7px;
+  z-index: 7;
+}
+
+.card-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: #ffffff;
+}
+
+.card-meta {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  gap: 6px;
+}
+
+/* Modal minimalista centrado en el Título */
+.modal-box {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.modal-main-title {
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 900;
+  letter-spacing: -0.8px;
+  line-height: 1.06;
+  margin-bottom: 14px;
+}
+
+.modal-meta-line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: #aaa;
+}
+
+.modal-synopsis-text {
+  color: #e8e8e8;
+  font-size: 15px;
+  line-height: 1.65;
+  margin-bottom: 18px;
+}
+
+.modal-credits-side {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 20px;
+}
+
+.credit-lbl {
+  color: #777;
+}
+
+/* Vista Ejecutiva Minimalista & Paneles Plegables (Progressive Disclosure) */
+.minimal-decision-hero {
+  grid-template-columns: 1fr !important;
+  background: #121212 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid var(--netflix-red) !important;
+  padding: 24px 28px !important;
+}
+
+.minimal-metrics-inline {
+  grid-template-columns: repeat(3, minmax(140px, 220px)) !important;
+  margin-top: 16px !important;
+}
+
+.map-card-container,
+.ranking-table-container,
+.waterfall-container {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+
+.minimal-drawer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+}
+
+.minimal-drawer > summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  transition: color 0.2s ease;
+}
+
+.minimal-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.minimal-drawer > summary::after {
+  content: "+";
+  font-size: 16px;
+  color: #888;
+  font-weight: 400;
+}
+
+.minimal-drawer[open] > summary::after {
+  content: "−";
+  color: var(--netflix-red);
+}
+
+.minimal-drawer > summary:hover {
+  color: #ffffff;
+}
+
+.minimal-section-drawer {
+  background: #121212;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 15px 20px;
+  margin-bottom: 14px;
+}
+
+.minimal-section-drawer > summary {
+  font-size: 15px;
+  font-weight: 700;
+  color: #eaeaea;
+}
+
+.minimal-drawer-body {
+  padding-top: 18px;
+}
