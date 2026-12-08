@@ -7,7 +7,9 @@ Este documento técnico detalla **con profundidad de Ciencia de Datos Senior** l
    * **Cero Fuga de Cobertura TMDB & Sin `startYear` Crudo:** Presupuestos hedónicos ex-ante y semántica `Pitch SVD 10d` `100%` uniformes sobre las `53.393` obras, targets normalizados por exposición de cohorte (`2015–2023`) y corrección de supervivencia **`IPSW`** sobre **`311.017` obras crudas de `title_basics`**.
    * **Talento Canónico `nconst` + Guionistas (`writers`):** `99,14%` de directores y `93,39%` de guionistas indexados por `nm...` (cero colisión de homónimos, rescatando `4.044` proyectos de directores debutantes).
    * **Campeones Unificados + `Isotonic OOF` + `Stacking` + `Motor 3 (EB-LCB)`:** `XGBoost` (Éxito) y `LightGBM` (Internacionalización) con **`TreeSHAP` C++ nativo** unificado 1:1 con el simulador en vivo, y ranking de países sin empates artificiales (`Spearman ρ = 0,747` en `Test`).
-3. **PARTE III — Interfaz Minimalista Centrada en Títulos y Divulgación Progresiva (`web/` & `server.py`).**
+3. **PARTE III — Interfaz Minimalista Centrada en Títulos y Visualización *Storytelling with Data* (`web/`, `src/swd_style.py`, `src/swd_ml_figures.py` & `server.py`).**
+
+> 📊 **¿Buscás el Análisis Exploratorio de Datos (EDA) completo previo al modelado (cascada poblacional, colisiones de homónimos, taxonomía `MCAR/MAR/MNAR`, cuantiles `p1..p99`, leyes de potencia Pareto, deflactación CPI-2024 e inferencia causal `CEM`)?** Consultá **[`DOCUMENTACION_EDA_EXHAUSTIVO.md`](DOCUMENTACION_EDA_EXHAUSTIVO.md)**.
 
 ---
 
@@ -232,6 +234,10 @@ python src/evaluate_recommender.py
 # 3. Re-entrenar Pipeline ML v13.0 (5-Fold CV + IPSW + Writers + EB-LCB + Isotonic TreeSHAP):
 python src/investment_ml_model.py
 
-# 4. Ejecutar las 11 pruebas unitarias y de integración:
+# 4. Regenerar las 9 visualizaciones estáticas a 300 DPI + Dashboard HTML (Storytelling with Data):
+python src/generar_graficos.py
+python src/swd_ml_figures.py
+
+# 5. Ejecutar las 11 pruebas unitarias y de integración:
 python -m unittest discover -s tests -v
 ```

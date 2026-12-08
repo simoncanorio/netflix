@@ -202,6 +202,8 @@ Las métricas de atención y consumo exhiben colas derechas hiper-pesadas ($\gam
   - El **Top 10% de los títulos** acumula el **`61,18%`** del consumo total.
   - A escala geográfica internacional (excluyendo `US`/`GB`), tan solo **3 países productores —India (`33.361 M` h), Corea del Sur (`7.203 M` h) y Japón (`6.021 M` h)— concentran el `83%` de las horas vistas del Top 12 internacional** (ver [3_top_paises_horas_netflix.png](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/output/figures/3_top_paises_horas_netflix.png)).
 
+![Concentración Pareto Top 3 Países Netflix Top 10](output/figures/3_top_paises_horas_netflix.png)
+
 ### 5.4 Heterogeneidad Estructural por Formato Audiovisual (`titleType`)
 
 | Formato (`titleType`) | Obras en Catálogo Maestro | % del Catálogo | Rating Bayesiano Medio | Mediana de Regiones | Derrame $\ge 5$ Países | Horas Acumuladas Netflix Top 10 | % de Horas Totales |
@@ -220,20 +222,22 @@ Para cumplir con el protocolo estricto *Zero Data Leakage*, el diagnóstico cuan
 
 ### 6.1 Tabla de Diagnóstico IQR y Z-Score en Train (`N = 37.375`)
 
-| Variable Ex-Ante en Train (`70%`) | `Q1` (`p25`) | Mediana | `Q3` (`p75`) | Cotas de Tukey `[Q1 - 1,5·IQR ; Q3 + 1,5·IQR]` | Outliers `IQR` (`n` y `%`) | Outliers `\|Z\| > 3` (`n` y `%`) | Naturaleza del Valor Extremo y Acción Aplicada |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| `runtimeMinutes` (crudo pre-limpieza) | `80,0` | `95,0` | `108,0` | `[38,0 ; 150,0]` min | `2.226` (**`6,25%`**) | `428` (`1,20%`) | **Mixto:** `< 20 min` (`314` micro-cortos desde `1 min`) y `> 300 min` (`25` sumas de temporada completa hasta **`1.611 min`**) son **errores de carga** $\to$ convertidos a `NaN` + imputación mediana en Train; `[20, 38)` y `(150, 300]` se winsorizan suavemente a `[38, 150]` + `RobustScaler`. |
-| `hedonic_log_budget` ($\ln$ USD 2024 M) | `1,748` | `2,069` | `3,005` | `[-0,138 ; 4,891]` | `0` (`0,00%`) | `0` (`0,00%`) | **Extremo Real Estabilizado:** La transformación logarítmica sobre el presupuesto hedónico CPI-2024 elimina por completo la asimetría financiera sin descartar blockbusters. |
-| `director_prior_works` (obras previas `< t`) | `0,0` | `0,0` | `2,0` | `[-3,0 ; 5,0]` obras | `3.797` (**`10,16%`**) | `811` (`2,17%`) | **Extremo Real de Negocio:** Directores prolíficos con hasta `57` créditos previos verificados por `director_nconst`. **No se truncan**; se aplica `log1p` + `RobustScaler` para preservar su ventaja competitiva. |
-| `writer_prior_works` (guiones previos `< t`) | `0,0` | `0,0` | `2,0` | `[-3,0 ; 5,0]` obras | `4.112` (**`11,00%`**) | `794` (`2,12%`) | **Extremo Real de Negocio:** *Showrunners* y guionistas con amplia trayectoria (`writer_nconst`). Se transforma con `log1p` rescatando a `4.044` directores debutantes. |
-| `cast_prior_works` (créditos previos elenco) | `1,0` | `8,0` | `24,0` | `[-33,5 ; 58,5]` créditos | `2.845` (**`7,61%`**) | `742` (`1,99%`) | **Extremo Real de Negocio:** Elencos estelares multi-película (`nconsts_str` Top-5). Se preserva mediante `log1p` + `RobustScaler`. |
+| Variable Ex-Ante en Train (`70%`) | Nulos (`Train`) | Mín / Mediana / Máx | Cotas de Tukey `[Q1 - 1,5·IQR ; Q3 + 1,5·IQR]` | Outliers `IQR` (`n` y `%`) | Outliers `\|Z\| > 3` (`n` y `%`) | Naturaleza del Valor Extremo y Acción Aplicada |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| `runtimeMinutes` (crudo pre-limpieza) | `1.746` | `1,0` / `93,0` / `1.611,0` | `[38,0 ; 150,0]` min | `2.226` (**`6,25%`**) | `150` (`0,42%`) | **Mixto:** `< 20 min` (`314` micro-cortos desde `1 min`) y `> 300 min` (`25` sumas de temporada completa hasta **`1.611 min`**) son **errores de carga** $\to$ convertidos a `NaN` + imputación mediana en Train; `[20, 38)` y `(150, 300]` se winsorizan suavemente a `[38, 150]` + `RobustScaler`. |
+| `est_budget_usd2024_m` (USD 2024 M) | `0` | `1,16` / `12,76` / `41,20` | `[-17,70 ; 45,82]` | `0` (`0,00%`) | `54` (`0,14%`) | **Presupuesto Hedónico Ex-Ante Uniforme:** 100% libre de asimetría de caché TMDB; estabilizado con Winsorización `p99.5` + `log1p` + `RobustScaler`. |
+| `dir_prior_titles` (obras previas `< t`) | `0` | `0,0` / `1,0` / `87,0` | `[-4,5 ; 7,5]` obras | `3.473` (**`9,29%`**) | `689` (`1,84%`) | **Extremo Real de Carrera:** Directores prolíficos con hasta `87` créditos previos verificados por `director_nconst`. **No se descartan**; se aplica Winsorización `p99.5` + `log1p` + `RobustScaler`. |
+| `wri_prior_titles` (guiones previos `< t`) | `0` | `0,0` / `1,0` / `145,0` | `[-4,5 ; 7,5]` obras | `3.732` (**`9,99%`**) | `648` (`1,73%`) | **Extremo Real de Guion:** *Showrunners* y guionistas con hasta `145` obras previas (`writer_nconst`), rescatando a `4.044` directores debutantes (`log1p` + `RobustScaler`). |
+| `cast_graph_degree_prior` (red `< t`) | `0` | `0,0` / `9,0` / `441,0` | `[-55,5 ; 92,5]` enlaces | `2.790` (**`7,46%`**) | `752` (`2,01%`) | **Extremo Real de Red:** Actores puente (`actor nconst`) altamente conectados en el grafo previo a `startYear`. Se preserva mediante `log1p` + `RobustScaler`. |
 
 ### 6.2 Verificación Empírica del Tratamiento en Validation (`15%`, `N = 8.009`)
 
 Como documenta visualmente [4_analisis_y_tratamiento_outliers_train.png](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/output/figures/4_analisis_y_tratamiento_outliers_train.png), mantener una ablación controlada sobre el baseline lineal en Validation demostró que limpiar errores de metraje + winsorizar IQR + aplicar `log1p` sobre conteos reales:
 - Eleva el **PR-AUC de Validation en `+0,94 puntos porcentuales`** (`0,5248` $\to$ `0,5342`).
-- Eleva el **ROC-AUC de Validation** (`0,8231` $\to$ `0,8291`).
+- Eleva el **ROC-AUC de Validation** (`0,8213` $\to$ `0,8293`) y el **F1-Score** (`0,5208` $\to$ `0,5314`).
 - Reduce el **Log-Loss probabilístico** (`0,3394` $\to$ `0,3348`), confirmando que los extremos de `1 min` y `1.611 min` distorsionaban la frontera de decisión.
+
+![Diagnóstico y Tratamiento de Outliers en Train](output/figures/4_analisis_y_tratamiento_outliers_train.png)
 
 ---
 
@@ -258,24 +262,26 @@ Combinando el catálogo maestro desambiguado (`catalogo_internacional_master.par
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **US - EE. UU.** *(Benchmark)* | `52.254` | `14.512` | `6,49` | `-0,02` | `13,80` | `16.754,8 M` | `USD 22,00M` | `1,00` | `1,000x` | `0,76M h` | *Benchmark Doméstico Hollywood* |
 | **KR - Corea del Sur** | `1.439` | `542` | **`6,89`** | **`+0,38`** | **`18,85`** | **`7.202,6 M`** | `USD 9,82M` | `0,60` | `1,152x` | **`7,80M h`** | **Tier 1 Global Hub (Estudio Propio)** |
-| **IN - India** | `18.460` | `10.292` | `6,47` | `-0,04` | **`19,14`** | **`33.361,4 M`** | `USD 6,12M` | `0,90` | `1,040x` | `3,83M h` | *Hub de Exportación Regional Comercial* |
-| **JP - Japón** | `13.491` | `8.117` | `6,46` | `-0,05` | `16,70` | `6.021,0 M` | `USD 8,40M` | `0,55` | `1,170x` | `2,15M h` | *Hub de Exportación Regional (Anime/Crime)* |
-| **ES - España** | `2.869` | `938` | `6,54` | `+0,03` | `11,35` | `2.268,0 M` | `USD 6,63M` | `0,49` | `1,190x` | **`14,87M h`** | **Tier 1 Global Hub (Máxima Eficiencia/USD)** |
-| **AR - Argentina** | `2.598` | `841` | `6,62` | `+0,11` | **`16,93`** | `1.844,3 M` | **`USD 3,98M`** | `0,49` | `1,190x` | **`5,79M h`** | **Tier 1 Global Hub (Estudio Propio LatAm)** |
-| **DE - Alemania** | `8.302` | `3.489` | `6,59` | `+0,08` | `10,56` | `1.507,3 M` | `USD 9,50M` | `0,64` | `1,135x` | `1,12M h` | *Tier 1 Global Hub (Europa Central)* |
-| **FR - Francia** | `4.974` | `1.434` | `6,59` | `+0,08` | `15,74` | `1.137,3 M` | `USD 10,20M` | `0,58` | `1,158x` | `1,05M h` | *Tier 1 Global Hub (Líder Animación/Autor)* |
-| **BR - Brasil** | `4.295` | `1.487` | `6,59` | `+0,08` | `10,62` | `674,5 M` | `USD 4,45M` | `0,46` | `1,202x` | `2,48M h` | *Tier 1 Global Hub (Escala Continental)* |
-| **TR - Turquía** | `2.461` | `1.018` | `6,43` | `-0,08` | `13,58` | `599,7 M` | `USD 3,85M` | `0,52` | `1,180x` | `3,42M h` | *Hub Exportador de Drama Serializado* |
-| **NO - Noruega** | `521` | `166` | `6,66` | `+0,15` | `11,70` | `201,7 M` | `USD 4,90M` | `0,67` | `1,120x` | **`6,86M h`** | *Co-Producción Estratégica Nórdica* |
+| **IN - India** | `18.460` | `10.292` | `6,47` | `-0,04` | **`19,14`** | **`33.361,4 M`** | `USD 6,12M` | `0,90` | `1,038x` | `3,83M h` | *Hub de Exportación Regional Comercial* |
+| **JP - Japón** | `13.491` | `8.117` | `6,46` | `-0,05` | `16,70` | `6.021,0 M` | `USD 16,50M` | `0,88` | `1,046x` | `0,98M h` | *Hub de Exportación Regional (Anime/Crime)* |
+| **ES - España** | `2.869` | `938` | `6,54` | `+0,03` | `11,35` | `2.268,0 M` | `USD 6,63M` | `0,49` | `1,194x` | **`14,87M h`** | **Tier 1 Global Hub (Máxima Eficiencia/USD)** |
+| **AR - Argentina** | `2.598` | `841` | `6,62` | `+0,11` | **`16,93`** | `1.844,3 M` | **`USD 3,98M`** | `0,49` | `1,194x` | **`5,79M h`** | **Tier 1 Global Hub (Estudio Propio LatAm)** |
+| **DE - Alemania** | `8.302` | `3.489` | `6,59` | `+0,08` | `10,56` | `1.507,3 M` | `USD 16,23M` | `0,50` | `1,190x` | `0,64M h` | *Tier 1 Global Hub (Europa Central)* |
+| **FR - Francia** | `4.974` | `1.434` | `6,59` | `+0,08` | `15,74` | `1.137,3 M` | `USD 15,55M` | `0,53` | `1,179x` | `0,94M h` | *Tier 1 Global Hub (Líder Animación/Autor)* |
+| **BR - Brasil** | `4.295` | `1.487` | `6,59` | `+0,08` | `10,62` | `674,5 M` | `USD 4,97M` | `0,36` | `1,243x` | `2,77M h` | *Tier 1 Global Hub (Escala Continental)* |
+| **TR - Turquía** | `2.461` | `1.018` | `6,43` | `-0,08` | `13,58` | `599,7 M` | `USD 2,97M` | `0,50` | `1,190x` | `2,88M h` | *Hub Exportador de Drama Serializado* |
+| **NO - Noruega** | `521` | `166` | `6,66` | `+0,15` | `11,70` | `201,7 M` | `USD 4,90M` | `0,67` | `1,125x` | **`6,86M h`** | *Co-Producción Estratégica Nórdica* |
 | **HK - Hong Kong** | `1.009` | `173` | `6,73` | `+0,22` | `15,45` | `159,4 M` | `USD 7,64M` | `0,61` | `1,148x` | `1,04M h` | *Tier 1 Global Hub (Acción/Crimen)* |
-| **DK - Dinamarca** | `940` | `211` | `6,63` | `+0,12` | `14,02` | `107,9 M` | `USD 5,58M` | `0,83` | `1,060x` | `3,87M h` | *Tier 1 Global Hub (Nordic Noir)* |
+| **DK - Dinamarca** | `940` | `211` | `6,63` | `+0,12` | `14,02` | `107,9 M` | `USD 5,58M` | `0,83` | `1,065x` | `3,87M h` | *Tier 1 Global Hub (Nordic Noir)* |
 | **RO - Rumania** | `219` | `60` | **`6,85`** | **`+0,34`** | `10,22` | `0,0 M` | **`USD 3,40M`** | `0,36` | `1,243x` | `4,21M h` | **Joya Low-Cost (`< USD 5M` • First-Look)** |
 | **RS - Serbia** | `264` | `81` | **`6,79`** | **`+0,28`** | `7,53` | `0,0 M` | **`USD 3,69M`** | `0,36` | `1,243x` | `2,86M h` | **Joya Low-Cost (`< USD 5M` • First-Look)** |
 | **CL - Chile** | `148` | `30` | `6,69` | `+0,18` | `8,63` | `0,0 M` | **`USD 2,60M`** | `0,36` | `1,243x` | `4,65M h` | **Joya Low-Cost (`< USD 5M` • First-Look)** |
 | **CN - China** | `2.357` | `1.017` | `6,70` | `+0,19` | `11,70` | `26,4 M` | `USD 9,00M` | `0,36` | `1,243x` | `0,10M h` | **Restringido (Sin SVOD Directo • Licencias)** |
-| **RU / IR** *(Rusia / Irán)* | `2.179` | `512` | `6,55` | `+0,04` | `3,50` | `0,0 M` | `USD 3,80M` | `0,36` | `1,243x` | `0,00M h` | **Restringido (Bloqueado para CAPEX Propio)** |
+| **RU / IR** *(Rusia / Irán)* | `2.179` | `512` | `6,55` | `+0,04` | `3,50` | `0,0 M` | `USD 4,03–5,03M` | `0,36` | `1,243x` | `1,21–1,69M h` | **Restringido (Bloqueado para CAPEX Propio)** |
 
 > **Lectura Ejecutiva (ver [2_cuadrante_hubs_y_joyas.png](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/output/figures/2_cuadrante_hubs_y_joyas.png)):** Mientras un largometraje/serie equivalente en Hollywood cuesta una mediana real de **`USD 22,0M`** (USD constantes de 2024), **España (`USD 6,63M`, `14,87M h / USD 1M`)**, **Corea del Sur (`USD 9,82M`, `7,80M h / USD 1M`)** y **Argentina (`USD 3,98M`, `5,79M h / USD 1M`)** generan entre **7x y 19x más horas globales en el Top 10 por cada millón de dólares invertido**. Simultáneamente, Europa del Este (`RO`, `RS`, `CZ`) y Sudamérica Andina (`CL`, `CO`) exhiben diferenciales de calidad Bayesiana de `+0,17` a `+0,34` puntos con presupuestos sub-`USD 4M` y sub-representación de votantes IMDb (`multiplicador ITU = 1,243x`), constituyendo el segmento óptimo para *First-Look Deals* y adquisiciones tempranas.
+
+![Matriz Estratégica de Hubs Tier 1 y Joyas Low-Cost](output/figures/2_cuadrante_hubs_y_joyas.png)
 
 ---
 
@@ -316,6 +322,8 @@ Al segmentar las `123.709` obras con región soberana verificada entre `1980` y 
 | **4. Global SVOD (`2017–2024`)** | Internacional (No-Anglo) | **`28.942`** | **`6,52`** | **`13,0`** | **`85,17%`** | **`65,98%`** | **`2.350`** | **`54.470,0 M`** | *(No-Anglo supera en $\ge 10$ países)* |
 
 > **Conclusión Histórica (ver [1_evolucion_spillover_tecnologico.png](file:///c:/Users/user/Documents/Austral/Segundo%20A%C3%B1o/Taller_2/Netflix/output/figures/1_evolucion_spillover_tecnologico.png)):** El estreno simultáneo multi-territorio del *Global SVOD* redujo la brecha histórica de exportación ($\ge 5$ países) de **`22,0 puntos porcentuales` en la era DVD a solo `7,3 puntos` hoy**. Más aún, en el umbral de exportación profunda (**$\ge 10$ países**), el contenido internacional no-anglosajón (**`65,98%`**, mediana `13` mercados) **ya supera estructuralmente al cine/TV anglosajón promedio (`51,76%`, mediana `10` mercados)**.
+
+![Evolución del Spillover Internacional por Era Tecnológica](output/figures/1_evolucion_spillover_tecnologico.png)
 
 ### 8.3 Distribución de Géneros y Especialización Cultural `País × Género`
 
