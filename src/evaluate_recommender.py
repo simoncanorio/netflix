@@ -72,6 +72,8 @@ def run_offline_recommender_benchmark(max_users: int = 400, k: int = 10) -> dict
         0.65 * (np.log1p(df_eval["numVotes"].values) / np.log1p(df_eval["numVotes"].max())) +
         0.35 * (df_eval["bayesian_rating"].values / 10.0)
     )
+    bayes_norm = (df_eval["bayesian_rating"].values / 10.0).astype(np.float32)
+    log_votes = (np.log1p(df_eval["numVotes"].values) / np.log1p(df_eval["numVotes"].max())).astype(np.float32)
 
     models_stats = {
         "Baseline_Popularidad": {"hits": 0, "ndcg": [], "diversity": [], "recommended_set": set()},
@@ -92,7 +94,7 @@ def run_offline_recommender_benchmark(max_users: int = 400, k: int = 10) -> dict
         # 2. Baseline Solo Géneros
         u_gen = np.asarray(genre_matrix[history_idxs].mean(axis=0))
         sim_g = cosine_similarity(u_gen, genre_matrix).flatten()
-        scores_genre = 0.78 * sim_g + 0.22 * (df_eval["bayesian_rating"].values / 10.0)
+        scores_genre = 0.78 * sim_g + 0.22 * bayes_norm
         for h in hist_set:
             scores_genre[h] = -1.0
         top_genre = np.argsort(scores_genre)[::-1][:k]
@@ -121,32 +123,31 @@ def run_offline_recommender_benchmark(max_users: int = 400, k: int = 10) -> dict
             if r_idxs is not None:
                 actor_boost[r_idxs] += min(0.20, info["score"] * 0.04)
 
-        scores_cg = 0.58 * sim_content + 0.24 * (df_eval["bayesian_rating"].values / 10.0) + 0.18 * actor_boost
+        scores_cg = 0.58 * sim_content + 0.24 * bayes_norm + 0.18 * actor_boost
         for h in hist_set:
             scores_cg[h] = -1.0
         top_cg = np.argsort(scores_cg)[::-1][:k]
 
-        # 4. Híbrido Completo v9 (Filtrado Colaborativo Real MovieLens + Dual TF-IDF + SVD + Grafo 2-Hop)
-        # Normalización por escala máxima por usuario para fusionar geometría de contenido y colaborativa sin desbalance de varianza
-        if cf_eval is not None:
-            u_cf = cf_eval[history_idxs].mean(axis=0)
-            u_cf_norm = np.linalg.norm(u_cf)
-            sim_cf = np.clip((cf_eval @ (u_cf / u_cf_norm)), 0.0, 1.0) if u_cf_norm > 1e-6 else np.zeros(len(df_eval))
-        else:
-            sim_cf = np.zeros(len(df_eval))
-
-        sim_content_s = sim_content / max(1e-6, float(np.max(sim_content)))
-        sim_cf_s = sim_cf / max(1e-6, float(np.max(sim_cf))) if float(np.max(sim_cf)) > 1e-6 else sim_cf
-
-        scores_hyb = (
-            0.46 * sim_content_s +
-            0.34 * sim_cf_s +
-            0.12 * actor_boost +
-            0.08 * (df_eval["bayesian_rating"].values / 10.0)
+        # 4. Híbrido v13 (CF + Decaimiento Exponencial Temporal + Re-Ranker Supervisado LightGBM LambdaMART)
+        feats_u, scores_hyb = rec.compute_session_candidate_features(
+            history_idxs, df_eval, meta_eval, lsa_eval, cf_eval, genre_matrix, bayes_norm, log_votes, eval_actor_idx
         )
-        for h in hist_set:
-            scores_hyb[h] = -1.0
-        top_hyb = np.argsort(scores_hyb)[::-1][:k]
+        if rec.ltr_ranker is not None:
+            cand_pool = np.argsort(scores_hyb)[::-1][:220]
+            cand_pool = cand_pool[scores_hyb[cand_pool] > -5.0]
+            ltr_raw = rec.ltr_ranker.predict(feats_u[cand_pool])
+            l_min, l_max = float(np.min(ltr_raw)), float(np.max(ltr_raw))
+            ltr_norm = (ltr_raw - l_min) / max(1e-6, l_max - l_min)
+            p_min, p_max = float(np.min(scores_hyb[cand_pool])), float(np.max(scores_hyb[cand_pool]))
+            pre_norm = (scores_hyb[cand_pool] - p_min) / max(1e-6, p_max - p_min)
+            reranked = 10.0 + 0.52 * pre_norm + 0.48 * ltr_norm
+            scores_hyb_final = scores_hyb.copy()
+            scores_hyb_final[cand_pool] = reranked
+            for h in hist_set:
+                scores_hyb_final[h] = -10.0
+            top_hyb = np.argsort(scores_hyb_final)[::-1][:k]
+        else:
+            top_hyb = np.argsort(scores_hyb)[::-1][:k]
 
         for model_name, top_list in [
             ("Baseline_Popularidad", top_pop),

@@ -426,11 +426,11 @@
       <div class="map-card-header" style="align-items: flex-start;">
         <div>
           <span class="decision-badge" style="background:rgba(229,9,20,0.2); border:1px solid #e50914; color:#ff8080; margin-bottom:6px;">
-            PIPELINE ML v12.0 • 5-FOLD STRATIFIED CV + WALK-FORWARD + CLASSIFIER CHAIN + GRAFO + TREESHAP
+            PIPELINE ML v13.0 • 5-FOLD CV + NCONST/WRITERS + IPSW + ZERO TMDB LEAKAGE + EB-LCB + ISOTONIC TREESHAP
           </span>
-          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning (K-Folds, Grafo Pre-Estreno, NLP &amp; TreeSHAP)</h3>
+          <h3 style="font-size: 20px; font-weight: 800;">🧠 Arquitectura Dual de Machine Learning v13.0 (K-Folds, Guionistas nconst, IPSW &amp; TreeSHAP)</h3>
           <p style="font-size: 12.5px; color: #999; max-width: 940px; margin-top: 4px;">
-            Evalúa proyectos <strong>Country-Blind (país anonimizado)</strong> combinando <strong>Stratified 5-Fold CV</strong> sobre Train (70%), <strong>Validación Temporal Walk-Forward</strong>, topología de <strong>Grafo Pre-Estreno</strong>, <strong>Embeddings SVD de Premisa</strong>, <strong>Pesos Sensibles al Costo</strong>, <strong>Classifier Chain</strong> ($\hat{P}(Y_1 \mid X, \hat{P}_2)$) y explicabilidad exacta <strong>TreeSHAP</strong>.
+            Evalúa proyectos <strong>Country-Blind</strong> sin fuga de caché TMDB ni <code>startYear</code> crudo: indexa directores, <strong>guionistas (<code>writers</code>)</strong> y elenco por <code>nconst</code>, corrige sesgo de supervivencia con <strong>IPSW</strong>, recalibra con <strong>Isotonic OOF + Stacking</strong>, rankea países con <strong>Empirical Bayes + 90% LCB</strong> (sin tope artificial 98.5) y explica cada predicción con <strong>TreeSHAP C++ nativo</strong> del campeón exacto.
           </p>
         </div>
       </div>
@@ -560,16 +560,25 @@
                 <input type="number" id="ml-sim-runtime" class="netflix-select" value="55" min="22" max="210" style="width:100%;">
               </div>
               <div>
-                <label>Track-Record Previo Director</label>
+                <label>Track-Record Director (nconst)</label>
                 <select id="ml-sim-dir" class="netflix-select" style="width:100%;">
-                  <option value="debut">Debutante (0 obras previas — Imputado)</option>
-                  <option value="emerging">Emergente (2 obras, tracción media)</option>
+                  <option value="debut">Debutante (0 obras previas)</option>
+                  <option value="emerging">Emergente (2 obras previas)</option>
                   <option value="proven" selected>Consolidado (6 obras, historial sólido)</option>
                   <option value="auteur_hitmaker">Showrunner / Autor Hitmaker (14+ obras)</option>
                 </select>
               </div>
               <div>
-                <label>Star Power Previo del Elenco</label>
+                <label>Track-Record Guionista (writers)</label>
+                <select id="ml-sim-writer" class="netflix-select" style="width:100%;">
+                  <option value="debut">Guionista Debutante</option>
+                  <option value="emerging">Guionista Emergente</option>
+                  <option value="proven" selected>Guionista Consolidado (title.crew)</option>
+                  <option value="auteur_hitmaker">Showrunner / Guionista Hitmaker</option>
+                </select>
+              </div>
+              <div>
+                <label>Star Power Elenco (nconst)</label>
                 <select id="ml-sim-cast" class="netflix-select" style="width:100%;">
                   <option value="newcomers">Elenco Nuevo (0 créditos previos)</option>
                   <option value="local_stars">Talento Local Reconocido</option>
@@ -577,15 +586,19 @@
                   <option value="global_stars">Elenco Multi-Estelar Internacional</option>
                 </select>
               </div>
-              <div style="grid-column: 1 / -1;">
-                <label>Logline / Premisa Pre-Producción (analizado por Embeddings SVD 10d)</label>
-                <input type="text" id="ml-sim-pitch" class="netflix-select" value="Juego clandestino de supervivencia y conspiración financiera internacional" style="width:100%;">
+              <div>
+                <label>Concepto / Título Pre-Producción (SVD Uniforme)</label>
+                <input type="text" id="ml-sim-pitch" class="netflix-select" value="Conspiración financiera y supervivencia internacional" style="width:100%;">
               </div>
             </div>
-            <div style="margin-top:8px; font-size:11.5px; color:#ccc;">
+            <div style="margin-top:8px; font-size:11.5px; color:#ccc; display:flex; gap:16px; flex-wrap:wrap;">
               <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                 <input type="checkbox" id="ml-sim-bridge" checked style="accent-color:#46d369;">
-                🌐 Co-Producción con Elenco Puente Multi-Mercado (Grafo Transfronterizo Pre-Estreno)
+                🌐 Elenco Puente Multi-Mercado (Grafo Pre-Estreno)
+              </label>
+              <label style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="ml-sim-ip" style="accent-color:#e50914;">
+                📚 Adaptación de IP / Franquicia / Secuela Previa
               </label>
             </div>
             <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
@@ -599,9 +612,9 @@
           </div>
 
           <div style="background:#121212; border:1px solid #262626; border-radius:6px; padding:16px;">
-            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🤝 Recomendador Híbrido al Usuario (MovieLens 400 Humanos Reales)</h4>
+            <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">🤝 Recomendador Híbrido v13 (CF 100% + LambdaMART + Recency Decay)</h4>
             <p style="font-size:11.5px; color:#999; margin-bottom:10px;">
-              Fusión de Filtrado Colaborativo Real (SVD 64d) + Dual TF-IDF L2 + SVD 96d + Grafo de 66,030 Actores (2-Hop) + Diversidad MMR:
+              Proyección Colaborativa al 100% del catálogo (películas + series) + Re-Ranker supervisado LightGBM LambdaMART + Decaimiento Exponencial:
             </p>
             <div id="ml-recommender-summary-cards" style="margin-bottom:10px;"></div>
             <div id="ml-plotly-rec-pr" style="height:235px;"></div>
@@ -832,7 +845,7 @@
     <div style="margin-top: 8px; border-top: 1px solid #2a2a2a; padding-top: 8px;">
       <strong style="color: #ddd; font-size: 10px; text-transform: uppercase;">📊 Evaluación Usuarios Reales MovieLens (Zero-Leakage @ K=10):</strong>
       <div id="debug-offline-benchmark" style="margin-top: 4px; background: #151515; border: 1px solid #282828; border-radius: 4px; padding: 6px 8px; font-size: 10px; color: #bbb; line-height: 1.45;">
-        <div><strong style="color:#46d369;">Híbrido CF MovieLens + Grafo:</strong> Recall@10 <strong>4.75%</strong> (9.5x vs Géneros) | NDCG <strong>0.026</strong></div>
+        <div><strong style="color:#46d369;">Híbrido v13 (CF 100% + LambdaMART + Decay):</strong> Recall@10 <strong>5.75%</strong> (11.5x vs Géneros) | NDCG <strong>0.029</strong></div>
         <div style="color:#888;">Contenido+Grafo: 3.75% • Pop: 2.75% • Géneros: 0.50% (400 usuarios reales)</div>
       </div>
     </div>

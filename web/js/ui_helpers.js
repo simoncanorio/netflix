@@ -175,7 +175,7 @@ async function loadAndRenderMLInvestmentLab() {
     const kSpVal = document.getElementById("ml-kpi-spearman-val");
     const kSpSub = document.getElementById("ml-kpi-spearman-sub");
     if (kSpVal) kSpVal.textContent = `Spearman ρ = ${contrast.spearman_predicted_vs_real_in_test}`;
-    if (kSpSub) kSpSub.textContent = `Test reservado (${(split.test_15_pct_rows || 8009).toLocaleString()} obras nunca vistas)`;
+    if (kSpSub) kSpSub.textContent = `Empirical Bayes + 90% LCB (${(split.test_15_pct_rows || 8009).toLocaleString()} obras Test)`;
 
     renderMLValidationCurvesPlotly(ml);
     renderMLTestRealityAndCalibration(ml);
@@ -446,8 +446,9 @@ function renderMLTablesAndOutliers(ml) {
             <td style="color:#46d369;">${aAn.unseen_countries_groupkfold_logloss ?? "—"}</td>
           </tr>
         </table>
-        <div style="font-size:11px; color:#bbb;">
-          🔗 <strong>Classifier Chain Out-of-Fold:</strong> PR-AUC Conjunto <strong>${chainAb.classifier_chain_val_joint_pr_auc ?? "—"}</strong> (Brier <strong>${chainAb.classifier_chain_val_brier ?? "—"}</strong> vs. producto independiente ${chainAb.independent_product_val_brier ?? "—"}).
+        <div style="font-size:11px; color:#bbb; line-height:1.5;">
+          🔗 <strong>Stacking Classifier Chain + Isotonic OOF:</strong> PR-AUC Conjunto <strong>${chainAb.classifier_chain_val_joint_pr_auc ?? "—"}</strong> (Brier <strong>${chainAb.classifier_chain_val_brier ?? "—"}</strong> vs. indep. ${chainAb.independent_product_val_brier ?? "—"}).<br>
+          ⚖️ <strong>Supervivencia IPSW:</strong> Universo base ${(ml.ipsw_survivorship_correction?.unfiltered_basics_2015_2023_universe || 0).toLocaleString()} obras • Cero fuga de caché TMDB • Sin <code>startYear</code> crudo.
         </div>
       </div>
     </div>
@@ -468,12 +469,13 @@ function renderMLRecommenderAndSimulator(ml) {
   if (cardsBox && models.Hibrido_NLP_Grafo_v5) {
     const h = models.Hibrido_NLP_Grafo_v5;
     const g = models.Baseline_Solo_Generos || { recall_at_10_pct: 0.5, map_pr_auc: 0.0036 };
+    const multVsGen = (h.recall_at_10_pct / Math.max(0.1, g.recall_at_10_pct)).toFixed(1);
     cardsBox.innerHTML = `
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
         <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
-          <div style="font-size:10px; color:#888;">Recall@10 (MovieLens)</div>
+          <div style="font-size:10px; color:#888;">Recall@10 (LambdaMART)</div>
           <strong style="color:#46d369; font-size:16px;">${h.recall_at_10_pct}%</strong>
-          <div style="font-size:10px; color:#aaa;">9.5x vs Géneros (${g.recall_at_10_pct}%)</div>
+          <div style="font-size:10px; color:#aaa;">${multVsGen}x vs Géneros (${g.recall_at_10_pct}%)</div>
         </div>
         <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
           <div style="font-size:10px; color:#888;">MAP / PR-AUC Ranking</div>
@@ -481,9 +483,9 @@ function renderMLRecommenderAndSimulator(ml) {
           <div style="font-size:10px; color:#aaa;">400 usuarios reales</div>
         </div>
         <div style="background:#191919; padding:8px; border-radius:5px; border:1px solid #2b2b2b;">
-          <div style="font-size:10px; color:#888;">Recall@100 Exploración</div>
-          <strong style="color:#ffc107; font-size:16px;">${h.recall_at_100_pct}%</strong>
-          <div style="font-size:10px; color:#aaa;">8,042 películas</div>
+          <div style="font-size:10px; color:#888;">Cobertura CF Catálogo</div>
+          <strong style="color:#ffc107; font-size:16px;">${rec.cf_catalog_projected_coverage_pct || 100}%</strong>
+          <div style="font-size:10px; color:#aaa;">Películas + Series TV</div>
         </div>
       </div>
     `;
@@ -536,10 +538,12 @@ function initLiveMLProjectSimulator() {
         secondary_genre: document.getElementById("ml-sim-g2")?.value || "Drama",
         runtimeMinutes: Number(document.getElementById("ml-sim-runtime")?.value || 55),
         director_tier: document.getElementById("ml-sim-dir")?.value || "proven",
+        writer_tier: document.getElementById("ml-sim-writer")?.value || "proven",
         cast_tier: document.getElementById("ml-sim-cast")?.value || "proven",
         budget_usd_m: Number(budgetSlider?.value || 6.0),
         pitch_text: document.getElementById("ml-sim-pitch")?.value || "",
-        multimarket_cast: Boolean(document.getElementById("ml-sim-bridge")?.checked)
+        multimarket_cast: Boolean(document.getElementById("ml-sim-bridge")?.checked),
+        is_franchise_ip: Boolean(document.getElementById("ml-sim-ip")?.checked)
       };
       const res = await fetch(`${CONFIG.API_BASE}/api/investment-model/predict`, {
         method: "POST",

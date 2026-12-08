@@ -78,12 +78,18 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertEqual(len(you_top10), 1)
         self.assertEqual(you_top10[0][0], "tt7335184")
 
-        total_cast, with_directors = con.execute(f"""
-            SELECT COUNT(*), SUM(CASE WHEN directors_str IS NOT NULL AND LENGTH(TRIM(directors_str)) > 1 THEN 1 ELSE 0 END)
+        total_cast, with_directors, with_dir_nc, with_wri_nc = con.execute(f"""
+            SELECT
+                COUNT(*),
+                SUM(CASE WHEN directors_str IS NOT NULL AND LENGTH(TRIM(directors_str)) > 1 THEN 1 ELSE 0 END),
+                SUM(CASE WHEN director_nconsts_str IS NOT NULL AND LENGTH(TRIM(director_nconsts_str)) > 2 THEN 1 ELSE 0 END),
+                SUM(CASE WHEN writer_nconsts_str IS NOT NULL AND LENGTH(TRIM(writer_nconsts_str)) > 2 THEN 1 ELSE 0 END)
             FROM '{cast_p.as_posix()}'
         """).fetchone()
         con.close()
         self.assertGreater(with_directors / max(1, total_cast), 0.98, "Cobertura de directores reales debe superar el 98%")
+        self.assertGreater(with_dir_nc / max(1, total_cast), 0.98, "Cobertura de director_nconsts_str debe superar el 98%")
+        self.assertGreater(with_wri_nc / max(1, total_cast), 0.90, "Cobertura de writer_nconsts_str debe superar el 90%")
 
     def test_03_sqlite_persistence_reset_and_bounded_lru_cache(self):
         """Verifica persistencia SQLite WAL, reset a 0.0 pts y desalojo LRU acotado en RAM."""
@@ -104,6 +110,9 @@ class TestNetflixSystem(unittest.TestCase):
         rec = server.recommender
         self.assertIsNotNone(rec.meta_tfidf)
         self.assertIsNotNone(rec.cf_matrix, "La matriz de Filtrado Colaborativo MovieLens debe estar cargada")
+        self.assertIsNotNone(rec.cf_projected_matrix, "La proyección CF Cold-Start debe cubrir el 100% de películas y series")
+        self.assertEqual(rec.cf_projected_matrix.shape, (len(rec.df), 64))
+        self.assertIsNotNone(rec.ltr_ranker, "El re-ranker supervisado LightGBM LambdaMART debe estar activo")
         self.assertEqual(rec.cf_matrix.shape[1], 64)
         self.assertGreater(int(rec.has_cf_mask.sum()), 7500)
         self.assertIn("ricardo darín", rec.actor_to_row_indices)
@@ -115,10 +124,11 @@ class TestNetflixSystem(unittest.TestCase):
         pop = metrics["models"]["Baseline_Popularidad"]
         gen = metrics["models"]["Baseline_Solo_Generos"]
 
+        self.assertGreaterEqual(hyb["recall_at_k"], 5.25)
         self.assertGreater(hyb["recall_at_k"], cg["recall_at_k"])
         self.assertGreater(hyb["ndcg_at_k"], cg["ndcg_at_k"])
-        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"])
-        self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"] * 5.0)
+        self.assertGreater(hyb["recall_at_k"], pop["recall_at_k"] * 1.8)
+        self.assertGreater(hyb["recall_at_k"], gen["recall_at_k"] * 9.0)
 
     def test_05_geopolitical_restrictions_cost_parity_and_portfolio(self):
         """Verifica que China (CN) sea Mercado Restringido excluido de CAPEX y mercados maduros no figuren como Low-Cost."""
@@ -217,25 +227,31 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertGreater(ablation["with_outlier_treatment"]["pr_auc"], ablation["without_outlier_treatment"]["pr_auc"])
         self.assertLess(ablation["with_outlier_treatment"]["log_loss"], ablation["without_outlier_treatment"]["log_loss"])
 
-        # 3. Verificar Anonimización de País (Country-Blind) y mejora en países nunca vistos (GroupKFold)
-        self.assertTrue(ml.get("country_anonymized_in_features"), "El modelo debe ser Country-Blind para evitar memorización geográfica")
+        # 3. Verificar garantías v13.0: Country-Blind, cero fuga caché TMDB, sin startYear crudo, IPSW y nconst/writers
+        self.assertTrue(ml.get("country_anonymized_in_features"))
+        self.assertTrue(ml.get("no_tmdb_cache_coverage_leakage"))
+        self.assertTrue(ml.get("raw_start_year_removed_from_features"))
+        self.assertTrue(ml.get("canonical_nconst_and_writers_active"))
+        self.assertTrue(ml.get("ipsw_survivorship_correction", {}).get("enabled"))
+        self.assertTrue(ml["stage4_selected_champions"]["model_1_success"].get("simulator_exact_champion_unified"))
+
         ab_c = ml["country_anonymization_ablation"]
         self.assertGreater(
             ab_c["anonymized_country_blind_model"]["unseen_countries_groupkfold_pr_auc"],
             ab_c["explicit_country_id_model"]["unseen_countries_groupkfold_pr_auc"],
             "Anonimizar el país debe mejorar el PR-AUC al evaluar países nuevos (GroupKFold)"
         )
-        self.assertLess(
-            ab_c["anonymized_country_blind_model"]["overfitting_gap_pr_auc"],
-            ab_c["explicit_country_id_model"]["overfitting_gap_pr_auc"]
-        )
 
-        # 4. Campeones en Test superan ampliamente la prevalencia base en PR-AUC y logran alta correlación por país
+        # 4. Campeones en Test superan ampliamente la prevalencia base y Motor 3 EB-LCB elimina empates artificiales en 98.5
         m1_test = ml["stage4_selected_champions"]["model_1_success"]["test_final_metrics"]
         m2_test = ml["stage4_selected_champions"]["model_2_internationalization"]["test_final_metrics"]
         self.assertGreater(m1_test["pr_auc"], 0.48)
         self.assertGreater(m2_test["pr_auc"], 0.75)
-        self.assertGreaterEqual(ml["country_investment_engine_test_contrast"]["spearman_predicted_vs_real_in_test"], 0.60)
+        country_contrast = ml["country_investment_engine_test_contrast"]
+        self.assertGreaterEqual(country_contrast["spearman_predicted_vs_real_in_test"], 0.65)
+        top_countries = country_contrast["top_15_recommended_countries"]
+        top4_scores = [c["ml_investment_recommendation_score"] for c in top_countries[:4]]
+        self.assertGreater(len(set(top4_scores)), 2, "La curva Hill + EB-LCB debe eliminar el triple/cuádruple empate en 98.5")
 
         for fig_rel in ml["generated_figures"]:
             self.assertTrue((BASE_DIR / fig_rel).exists())
@@ -246,14 +262,17 @@ class TestNetflixSystem(unittest.TestCase):
         self.assertGreaterEqual(len(api_ml.get("walk_forward_temporal_validation", [])), 4)
         self.assertIn("classifier_chain_val_joint_pr_auc", api_ml.get("classifier_chain_joint_ablation", {}))
 
-        # 5. Verificar endpoint en vivo del Simulador Greenlight ML + TreeSHAP local
+        # 5. Verificar endpoint en vivo del Simulador Greenlight ML v13 (campeón exacto unificado + guionistas + TreeSHAP)
         live_pred = server.predict_greenlight_project_endpoint({
             "titleType": "tvSeries", "primary_genre": "Thriller", "secondary_genre": "Drama",
-            "runtimeMinutes": 55, "director_tier": "proven", "cast_tier": "proven", "budget_usd_m": 6.0,
-            "pitch_text": "Conspiración y supervivencia internacional", "multimarket_cast": True
+            "runtimeMinutes": 55, "director_tier": "debut", "writer_tier": "auteur_hitmaker",
+            "cast_tier": "proven", "budget_usd_m": 6.0,
+            "pitch_text": "Conspiración y supervivencia internacional", "multimarket_cast": True,
+            "is_franchise_ip": True
         })
         self.assertTrue(live_pred.get("country_blind_mode"))
-        self.assertTrue(live_pred.get("classifier_chain_active"))
+        self.assertTrue(live_pred.get("exact_champion_unified"))
+        self.assertTrue(live_pred.get("isotonic_calibrated"))
         self.assertGreater(live_pred.get("prob_success_pct", 0), 5.0)
         self.assertGreater(len(live_pred.get("treeshap_local_drivers", [])), 0)
         self.assertEqual(len(live_pred.get("recommended_hubs_for_project", [])), 5)

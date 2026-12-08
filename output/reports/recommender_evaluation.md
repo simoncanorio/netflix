@@ -10,4 +10,4 @@
 | **1. Baseline: Popularidad Global Pura** | 2.75% | 0.0163 | 71.9% | 0.16% |
 | **2. Baseline: Contenido Simple (Solo Géneros)** | 0.5% | 0.0018 | 6.5% | 12.88% |
 | **3. Intermedio: Dual TF-IDF + SVD Contenido + Grafo Actores** | 3.75% | 0.0248 | 24.2% | 19.05% |
-| **4. Propuesto v9: Híbrido Colaborativo MovieLens + NLP + Grafo** | **4.75%** | **0.026** | **37.7%** | **19.06%** |
+| **4. Propuesto v9: Híbrido Colaborativo MovieLens + NLP + Grafo** | **5.75%** | **0.029** | **53.4%** | **16.2%** |

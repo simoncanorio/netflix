@@ -23,10 +23,10 @@
       "catalog_coverage_pct": 19.05
     },
     "Hibrido_NLP_Grafo_v5": {
-      "recall_at_k": 4.75,
-      "ndcg_at_k": 0.026,
-      "intra_list_diversity": 37.7,
-      "catalog_coverage_pct": 19.06
+      "recall_at_k": 5.75,
+      "ndcg_at_k": 0.029,
+      "intra_list_diversity": 53.4,
+      "catalog_coverage_pct": 16.2
     }
   }
 }

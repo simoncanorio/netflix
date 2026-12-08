@@ -36,6 +36,8 @@ from config import (
     MIN_HOVER_DWELL_MS, INTERACTION_WEIGHTS, INTERACTION_DECAY, SIGNAL_THRESHOLD_GEMS
 )
 import os
+import math
+import time
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from src.paises import PAISES_ES, formatear_pais, obtener_nombre_pais, obtener_iso3, buscar_codigo_pais_por_nombre
@@ -1356,13 +1358,21 @@ def record_interaction(event: InteractionEvent):
 
     weight_map = {**INTERACTION_WEIGHTS, "actor_click": 6.0, "like": 8.0}
     weight = weight_map.get(event.event_type, 1.0)
-    
+
+    # Decaimiento temporal exponencial continuo exp(-lambda * delta_t) combinado con paso discreto
+    now_ts = time.time()
+    prev_ts = float(profile.get("last_interaction_ts") or now_ts)
+    elapsed_hours = max(0.0, (now_ts - prev_ts) / 3600.0)
+    time_decay = math.exp(-0.08 * min(elapsed_hours, 24.0))
+    effective_decay = INTERACTION_DECAY * time_decay
+    profile["last_interaction_ts"] = round(now_ts, 2)
+
     for g in profile["genres"]:
-        profile["genres"][g] = round(profile["genres"][g] * INTERACTION_DECAY, 3)
+        profile["genres"][g] = round(profile["genres"][g] * effective_decay, 3)
     for c in profile["countries"]:
-        profile["countries"][c] = round(profile["countries"][c] * INTERACTION_DECAY, 3)
+        profile["countries"][c] = round(profile["countries"][c] * effective_decay, 3)
     for a in profile["actors"]:
-        profile["actors"][a] = round(profile["actors"][a] * INTERACTION_DECAY, 3)
+        profile["actors"][a] = round(profile["actors"][a] * effective_decay, 3)
         
     if event.genres:
         for genre in [g.strip() for g in event.genres.split(",") if g.strip()]:
@@ -1403,7 +1413,9 @@ def record_interaction(event: InteractionEvent):
             arms["genre_focus"]["rewards"] = round(arms["genre_focus"]["rewards"] + 0.5, 2)
     select_contextual_bandit_arm(profile)
 
-    if event.tconst and event.tconst not in profile["interacted_tconsts"]:
+    if event.tconst:
+        if event.tconst in profile["interacted_tconsts"]:
+            profile["interacted_tconsts"].remove(event.tconst)
         profile["interacted_tconsts"].append(event.tconst)
 
     if event.event_type == "like" and event.tconst:

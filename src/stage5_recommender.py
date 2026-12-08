@@ -14,6 +14,7 @@ import pickle
 import duckdb
 import pandas as pd
 import numpy as np
+from lightgbm import LGBMRanker
 from sklearn.feature_extraction.text import TfidfVectorizer, ENGLISH_STOP_WORDS
 from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import normalize
@@ -61,9 +62,232 @@ class CrossBorderRecommender:
         self.svd_model: TruncatedSVD | None = None
         self.lsa_matrix: np.ndarray | None = None
         self.cf_matrix: np.ndarray | None = None
+        self.cf_projected_matrix: np.ndarray | None = None
+        self.cf_confidence: np.ndarray | None = None
         self.has_cf_mask: np.ndarray | None = None
+        self.ltr_ranker: LGBMRanker | None = None
         self.actor_graph = ActorAffinityGraph(use_disk_cache=use_disk_cache)
         self._load_and_index(use_disk_cache=use_disk_cache)
+
+    def _project_cold_start_cf_embeddings(self):
+        """
+        Extiende el Filtrado Colaborativo MovieLens (64d) del 12% del catálogo (solo películas)
+        al 100% del catálogo (66,676 obras, incluyendo el 100% de Series de TV y cine regional reciente),
+        mediante proyección k-NN ponderada (K=12) sobre el espacio semántico LSA 96d + talento.
+        """
+        if self.cf_matrix is None or self.has_cf_mask is None or self.lsa_matrix is None:
+            return
+        n_total, cf_dim = self.cf_matrix.shape
+        anchor_idxs = np.where(self.has_cf_mask)[0]
+        cold_idxs = np.where(~self.has_cf_mask)[0]
+        if len(anchor_idxs) < 50:
+            self.cf_projected_matrix = self.cf_matrix
+            self.cf_confidence = self.has_cf_mask.astype(np.float32)
+            return
+
+        proj = self.cf_matrix.copy()
+        conf = np.where(self.has_cf_mask, 1.0, 0.0).astype(np.float32)
+        anchor_lsa = self.lsa_matrix[anchor_idxs]
+        anchor_cf = self.cf_matrix[anchor_idxs]
+
+        chunk_sz = 4000
+        top_n = 12
+        for start in range(0, len(cold_idxs), chunk_sz):
+            sub_cold = cold_idxs[start:start + chunk_sz]
+            sims = self.lsa_matrix[sub_cold] @ anchor_lsa.T
+            part_idx = np.argpartition(sims, -top_n, axis=1)[:, -top_n:]
+            rows_arange = np.arange(len(sub_cold))[:, None]
+            top_sims = np.maximum(0.0, sims[rows_arange, part_idx])
+            weights = top_sims ** 2
+            w_sum = np.sum(weights, axis=1, keepdims=True)
+            valid_w = (w_sum.squeeze(-1) > 1e-6)
+            if np.any(valid_w):
+                neighbor_vecs = anchor_cf[part_idx[valid_w]]
+                blended = np.einsum("ij,ijk->ik", weights[valid_w], neighbor_vecs)
+                blended = normalize(blended.astype(np.float32), norm="l2", axis=1)
+                proj[sub_cold[valid_w]] = blended
+                mean_sim = np.mean(top_sims[valid_w], axis=1)
+                conf[sub_cold[valid_w]] = np.clip(0.55 * mean_sim, 0.15, 0.55).astype(np.float32)
+
+        self.cf_projected_matrix = proj
+        self.cf_confidence = conf
+
+    def _train_disjoint_lambdamart_ranker(self):
+        """
+        Entrena un re-ranker supervisado Learning-to-Rank (`LightGBM LambdaMART`) con decaimiento
+        temporal exponencial usando EXCLUSIVAMENTE las sesiones humanas de MovieLens disjuntas
+        de los 400 usuarios de prueba (`valid_sessions[400:]`), garantizando 0% de fuga de usuarios.
+        """
+        sessions_p = PARQUET_DIR / "movielens_eval_sessions.parquet"
+        if not sessions_p.exists() or self.cf_matrix is None or self.has_cf_mask is None:
+            return
+        try:
+            sess_df = pd.read_parquet(sessions_p)
+            eval_indices = np.where(self.has_cf_mask)[0]
+            df_pool = self.df.iloc[eval_indices].reset_index(drop=True)
+            tc_to_pidx = dict(zip(df_pool["tconst"].tolist(), range(len(df_pool))))
+
+            all_valid = []
+            for _, r in sess_df.iterrows():
+                t_tc = str(r["target_tconst"])
+                h_tcs = [x for x in str(r["history_tconsts"]).split(",") if x in tc_to_pidx]
+                if t_tc in tc_to_pidx and len(h_tcs) >= 3:
+                    all_valid.append(([tc_to_pidx[x] for x in h_tcs], tc_to_pidx[t_tc]))
+
+            # Los primeros 400 usuarios quedan 100% reservados para el benchmark; entrenamos en [400:]
+            train_sessions = all_valid[400:]
+            if len(train_sessions) < 40:
+                return
+
+            meta_p = self.meta_tfidf[eval_indices]
+            lsa_p = self.lsa_matrix[eval_indices]
+            cf_p = self.cf_matrix[eval_indices]
+            genre_p = TfidfVectorizer(token_pattern=r"(?u)\b\w+\b").fit_transform(
+                df_pool["genres"].fillna("").str.replace(",", " ")
+            )
+            bayes_norm = (df_pool["bayesian_rating"].values / 10.0).astype(np.float32)
+            log_votes = (np.log1p(df_pool["numVotes"].values) / np.log1p(df_pool["numVotes"].max())).astype(np.float32)
+
+            p_actor_idx: dict[str, np.ndarray] = {}
+            for r_i, raw_a in enumerate(df_pool["actors_str"].tolist()):
+                if raw_a:
+                    for a in raw_a.split(","):
+                        ac = a.strip().lower()
+                        if ac and ac != "nan":
+                            p_actor_idx.setdefault(ac, []).append(r_i)
+            p_actor_idx = {k: np.array(v, dtype=np.int32) for k, v in p_actor_idx.items()}
+
+            X_blocks, y_blocks, groups = [], [], []
+            cand_top_m = 220
+            for hist_idxs, target_idx in train_sessions:
+                feats_full, pre_score = self.compute_session_candidate_features(
+                    hist_idxs, df_pool, meta_p, lsa_p, cf_p, genre_p, bayes_norm, log_votes, p_actor_idx
+                )
+                top_cands = list(np.argsort(pre_score)[::-1][:cand_top_m])
+                if target_idx not in top_cands:
+                    top_cands[-1] = target_idx
+                cand_arr = np.array(top_cands, dtype=np.int32)
+                X_blocks.append(feats_full[cand_arr])
+                y_blocks.append((cand_arr == target_idx).astype(np.int32))
+                groups.append(len(cand_arr))
+
+            X_ltr = np.vstack(X_blocks)
+            y_ltr = np.concatenate(y_blocks)
+            ranker = LGBMRanker(
+                objective="lambdarank",
+                metric="ndcg",
+                eval_at=[10],
+                n_estimators=85,
+                learning_rate=0.045,
+                num_leaves=15,
+                min_child_samples=25,
+                subsample=0.85,
+                colsample_bytree=0.85,
+                reg_lambda=4.0,
+                verbose=-1,
+                n_jobs=-1,
+                random_state=42,
+            )
+            ranker.fit(X_ltr, y_ltr, group=groups)
+            self.ltr_ranker = ranker
+        except Exception as e:
+            print(f"  -> Aviso entrenando LGBMRanker LambdaMART: {e}")
+
+    def compute_session_candidate_features(
+        self,
+        history_idxs: list[int],
+        df_pool: pd.DataFrame,
+        meta_p,
+        lsa_p: np.ndarray,
+        cf_p: np.ndarray,
+        genre_p,
+        bayes_norm: np.ndarray,
+        log_votes: np.ndarray,
+        actor_idx_map: dict[str, np.ndarray],
+        decay_lambda: float = 0.24,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Extrae 11 señales de ranking por candidato incorporando decaimiento temporal exponencial
+        `exp(-lambda * delta_t)` sobre la secuencia cronológica del usuario + afinidad al último ítem.
+        """
+        n_items = len(df_pool)
+        L = len(history_idxs)
+        recency_w = np.exp(-decay_lambda * np.arange(L - 1, -1, -1, dtype=np.float32))
+        recency_w = recency_w / np.sum(recency_w)
+
+        u_meta = np.asarray(meta_p[history_idxs].multiply(recency_w[:, None]).sum(axis=0))
+        sim_meta = cosine_similarity(u_meta, meta_p).flatten().astype(np.float32)
+        sim_meta_last = cosine_similarity(meta_p[history_idxs[-1]], meta_p).flatten().astype(np.float32)
+
+        u_lsa = (lsa_p[history_idxs] * recency_w[:, None]).sum(axis=0)
+        u_lsa_n = float(np.linalg.norm(u_lsa))
+        sim_lsa = np.clip(lsa_p @ (u_lsa / u_lsa_n), 0.0, 1.0).astype(np.float32) if u_lsa_n > 1e-6 else sim_meta
+
+        u_gen = np.asarray(genre_p[history_idxs].multiply(recency_w[:, None]).sum(axis=0))
+        sim_gen = cosine_similarity(u_gen, genre_p).flatten().astype(np.float32)
+
+        if cf_p is not None:
+            hist_cf = cf_p[history_idxs]
+            u_cf = (hist_cf * recency_w[:, None]).sum(axis=0)
+            u_cf_n = float(np.linalg.norm(u_cf))
+            sim_cf = np.clip(cf_p @ (u_cf / u_cf_n), 0.0, 1.0).astype(np.float32) if u_cf_n > 1e-6 else np.zeros(n_items, dtype=np.float32)
+            item_cf_sims = np.clip(cf_p @ hist_cf.T, 0.0, 1.0)
+            sim_cf_last = item_cf_sims[:, -1].astype(np.float32)
+            sim_cf_max = np.max(item_cf_sims, axis=1).astype(np.float32)
+        else:
+            sim_cf = np.zeros(n_items, dtype=np.float32)
+            sim_cf_last = np.zeros(n_items, dtype=np.float32)
+            sim_cf_max = np.zeros(n_items, dtype=np.float32)
+
+        session_actors: dict[str, float] = {}
+        for pos_i, h in enumerate(history_idxs):
+            w_step = float(5.0 * (0.65 + 0.70 * recency_w[pos_i] * L))
+            for a in [x.strip() for x in str(df_pool.loc[h, "actors_str"]).split(",") if x.strip()]:
+                session_actors[a] = session_actors.get(a, 0.0) + w_step
+        propagated = self.actor_graph.propagate_actor_affinity(session_actors, decay_hop=0.38, top_k_neighbors=8)
+
+        act_1hop = np.zeros(n_items, dtype=np.float32)
+        for act, w in sorted(session_actors.items(), key=lambda x: x[1], reverse=True)[:6]:
+            r_idxs = actor_idx_map.get(act.lower())
+            if r_idxs is not None:
+                act_1hop[r_idxs] += min(0.32, w * 0.04)
+
+        act_2hop = np.zeros(n_items, dtype=np.float32)
+        for co_act, info in propagated.items():
+            r_idxs = actor_idx_map.get(co_act.lower())
+            if r_idxs is not None:
+                act_2hop[r_idxs] += min(0.20, info["score"] * 0.04)
+
+        sim_content = 0.70 * sim_meta + 0.30 * sim_lsa
+        sim_content_s = sim_content / max(1e-6, float(np.max(sim_content)))
+        sim_cf_s = sim_cf / max(1e-6, float(np.max(sim_cf))) if float(np.max(sim_cf)) > 1e-6 else sim_cf
+        sim_cf_max_s = sim_cf_max / max(1e-6, float(np.max(sim_cf_max))) if float(np.max(sim_cf_max)) > 1e-6 else sim_cf_max
+
+        pre_score = (
+            0.38 * sim_content_s +
+            0.26 * sim_cf_s +
+            0.14 * sim_cf_max_s +
+            0.12 * (act_1hop + act_2hop) +
+            0.10 * bayes_norm
+        ).astype(np.float32)
+        for h in history_idxs:
+            pre_score[h] = -10.0
+
+        feats = np.column_stack([
+            sim_content_s,
+            sim_meta,
+            sim_meta_last,
+            sim_lsa,
+            sim_cf_s,
+            sim_cf_last,
+            sim_cf_max_s,
+            sim_gen,
+            act_1hop,
+            act_2hop,
+            bayes_norm,
+            log_votes,
+        ]).astype(np.float32)
+        return feats, pre_score
 
     def _load_and_index(self, use_disk_cache: bool = True):
         cast_p = PARQUET_FILES["cast"]
@@ -72,8 +296,8 @@ class CrossBorderRecommender:
         has_cf = cf_p.exists()
         tmdb_cache_path = DATA_DIR / "tmdb_titles_cache.json"
 
-        sig = f"v9_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{cf_p.stat().st_mtime_ns if has_cf else 0}_{self.min_votes}"
-        cache_file = CACHE_DIR / f"recommender_v9_{self.min_votes}.pkl"
+        sig = f"v13_{self.path.stat().st_mtime_ns}_{cast_p.stat().st_mtime_ns if has_cast else 0}_{cf_p.stat().st_mtime_ns if has_cf else 0}_{self.min_votes}"
+        cache_file = CACHE_DIR / f"recommender_v13_{self.min_votes}.pkl"
 
         if use_disk_cache and cache_file.exists():
             try:
@@ -90,10 +314,13 @@ class CrossBorderRecommender:
                     self.svd_model = cached["svd_model"]
                     self.lsa_matrix = cached["lsa_matrix"]
                     self.cf_matrix = cached.get("cf_matrix")
+                    self.cf_projected_matrix = cached.get("cf_projected_matrix")
+                    self.cf_confidence = cached.get("cf_confidence")
                     self.has_cf_mask = cached.get("has_cf_mask")
+                    self.ltr_ranker = cached.get("ltr_ranker")
                     self.tfidf_matrix = self.meta_tfidf
                     self.vectorizer = self.meta_vectorizer
-                    print(f"[Etapa 5] Motor Híbrido v9 (Dual TF-IDF + SVD + Filtrado Colaborativo MovieLens + Grafo O(1)) cargado desde caché ({len(self.df):,} títulos).")
+                    print(f"[Etapa 5] Motor Híbrido v13 (CF Proyectado 100% + LambdaMART + Dual TF-IDF + Grafo O(1)) cargado desde caché ({len(self.df):,} títulos).")
                     return
             except Exception:
                 pass
@@ -210,7 +437,13 @@ class CrossBorderRecommender:
                     if r_idx is not None:
                         self.cf_matrix[r_idx] = vec
                         self.has_cf_mask[r_idx] = True
-                print(f"  -> Filtrado Colaborativo Real integrado: {int(self.has_cf_mask.sum()):,} títulos con vectores de usuarios reales MovieLens ({cf_dim}d).")
+                print(f"  -> Filtrado Colaborativo Real integrado: {int(self.has_cf_mask.sum()):,} películas nativas MovieLens ({cf_dim}d).")
+                self._project_cold_start_cf_embeddings()
+                proj_cov = int((self.cf_confidence > 0).sum()) if self.cf_confidence is not None else int(self.has_cf_mask.sum())
+                print(f"  -> Proyección Cold-Start CF completada: {proj_cov:,}/{len(self.df):,} obras (100% películas + series TV cubiertas).")
+                self._train_disjoint_lambdamart_ranker()
+                if self.ltr_ranker is not None:
+                    print("  -> Re-ranker supervisado LightGBM LambdaMART entrenado sobre sesiones humanas disjuntas (0% fuga).")
             except Exception as e:
                 print(f"  -> Aviso cargando CF MovieLens: {e}")
 
@@ -231,7 +464,10 @@ class CrossBorderRecommender:
                     "svd_model": self.svd_model,
                     "lsa_matrix": self.lsa_matrix,
                     "cf_matrix": self.cf_matrix,
-                    "has_cf_mask": self.has_cf_mask
+                    "cf_projected_matrix": self.cf_projected_matrix,
+                    "cf_confidence": self.cf_confidence,
+                    "has_cf_mask": self.has_cf_mask,
+                    "ltr_ranker": self.ltr_ranker,
                 }, protocol=pickle.HIGHEST_PROTOCOL))
             except Exception:
                 pass
@@ -290,10 +526,12 @@ class CrossBorderRecommender:
         else:
             sim_scores = 0.70 * meta_sim + 0.30 * latent_sim
 
-        # Integrar Filtrado Colaborativo Real (MovieLens) cuando la semilla y el candidato tienen historial de usuarios
-        if self.cf_matrix is not None and self.has_cf_mask is not None and self.has_cf_mask[seed_idx]:
-            cf_sim = np.clip(self.cf_matrix @ self.cf_matrix[seed_idx], 0.0, 1.0)
-            sim_scores = np.where(self.has_cf_mask, 0.58 * sim_scores + 0.42 * cf_sim, sim_scores)
+        # Integrar Filtrado Colaborativo (nativo + proyectado al 100% de películas y series) ponderado por confianza
+        active_cf = self.cf_projected_matrix if self.cf_projected_matrix is not None else self.cf_matrix
+        if active_cf is not None and self.cf_confidence is not None and self.cf_confidence[seed_idx] > 0.1:
+            cf_sim = np.clip(active_cf @ active_cf[seed_idx], 0.0, 1.0)
+            pair_conf = np.minimum(self.cf_confidence[seed_idx], self.cf_confidence) * 0.42
+            sim_scores = (1.0 - pair_conf) * sim_scores + pair_conf * cf_sim
 
         if force_cross_border:
             same_country_mask = (self.df["domestic_region"] == source_country_code).values
@@ -367,26 +605,41 @@ class CrossBorderRecommender:
         else:
             sim_scores = meta_sim
 
-        # Señal de Filtrado Colaborativo Real (MovieLens) a partir de los títulos favoritos/guardados del usuario
+        # Señal de Filtrado Colaborativo (100% Catálogo: nativo MovieLens + proyectado a Series/Regionales) con Decaimiento Exponencial
         cf_boost = np.zeros(len(self.df), dtype=np.float32)
-        if self.cf_matrix is not None and self.has_cf_mask is not None:
-            positive_seed_ids = list(dict.fromkeys(
-                list(user_profile.get("my_list", [])) +
+        cf_last_sim = np.zeros(len(self.df), dtype=np.float32)
+        cf_max_sim = np.zeros(len(self.df), dtype=np.float32)
+        active_cf = self.cf_projected_matrix if self.cf_projected_matrix is not None else self.cf_matrix
+        if active_cf is not None:
+            # Orden cronológico: lo más reciente al final (`interacted_tconsts` se apendea cronológicamente)
+            ordered_seeds = list(dict.fromkeys(
+                list(interacted_tconsts) +
                 list(user_profile.get("liked_tconsts", [])) +
-                list(interacted_tconsts)
+                list(user_profile.get("my_list", []))
             ))
             cf_seed_idxs = [
-                self.tconst_to_idx[tc] for tc in positive_seed_ids
-                if tc in self.tconst_to_idx and self.has_cf_mask[self.tconst_to_idx[tc]]
-            ]
+                self.tconst_to_idx[tc] for tc in ordered_seeds
+                if tc in self.tconst_to_idx and np.linalg.norm(active_cf[self.tconst_to_idx[tc]]) > 1e-6
+            ][-12:]
             if cf_seed_idxs:
-                u_cf = self.cf_matrix[cf_seed_idxs].mean(axis=0)
-                u_cf_norm = np.linalg.norm(u_cf)
+                L_s = len(cf_seed_idxs)
+                rec_w = np.exp(-0.24 * np.arange(L_s - 1, -1, -1, dtype=np.float32))
+                if self.cf_confidence is not None:
+                    rec_w = rec_w * np.maximum(0.25, self.cf_confidence[cf_seed_idxs])
+                rec_w = rec_w / max(1e-6, float(np.sum(rec_w)))
+                seed_vecs = active_cf[cf_seed_idxs]
+                u_cf = (seed_vecs * rec_w[:, None]).sum(axis=0)
+                u_cf_norm = float(np.linalg.norm(u_cf))
                 if u_cf_norm > 1e-6:
                     u_cf = u_cf / u_cf_norm
-                    raw_cf = np.clip(self.cf_matrix @ u_cf, 0.0, 1.0)
+                    raw_cf = np.clip(active_cf @ u_cf, 0.0, 1.0)
+                    if self.cf_confidence is not None:
+                        raw_cf = raw_cf * (0.45 + 0.55 * self.cf_confidence)
                     max_cf = float(np.max(raw_cf))
                     cf_boost = (raw_cf / max_cf) if max_cf > 1e-6 else raw_cf
+                    item_sims = np.clip(active_cf @ seed_vecs.T, 0.0, 1.0)
+                    cf_last_sim = item_sims[:, -1].astype(np.float32)
+                    cf_max_sim = np.max(item_sims, axis=1).astype(np.float32)
 
         actor_boost = np.zeros(len(self.df), dtype=np.float32)
         if pos_actors:
@@ -428,14 +681,43 @@ class CrossBorderRecommender:
             reach_factor = np.minimum(self.df["num_regiones"].values / 15.0, 1.0)
             netflix_boost = np.where(self.df["in_netflix_top10"] == 1, 0.04, 0.0)
             final_scores = (
-                0.36 * sim_scores +
-                0.26 * (self.df["bayesian_rating"].values / 10.0) +
+                0.34 * sim_scores +
+                0.24 * (self.df["bayesian_rating"].values / 10.0) +
                 0.16 * actor_boost +
-                0.14 * cf_boost +
+                0.16 * cf_boost +
+                0.06 * cf_max_sim +
                 0.04 * reach_factor +
                 netflix_boost -
                 neg_penalty
             )
+            # Segunda etapa supervisada Learning-to-Rank (LightGBM LambdaMART) sobre el Top-150 recuperado (< 2 ms)
+            if self.ltr_ranker is not None and np.max(cf_boost) > 1e-5:
+                if excluded_all:
+                    final_scores[self.df["tconst"].isin(excluded_all).values] = -999.0
+                top_pool = np.argsort(final_scores)[::-1][:150]
+                top_pool = top_pool[final_scores[top_pool] > -100.0]
+                if len(top_pool) > top_k:
+                    sim_c_s = (sim_scores[top_pool] / max(1e-6, float(np.max(sim_scores)))).astype(np.float32)
+                    b_norm = (self.df["bayesian_rating"].values[top_pool] / 10.0).astype(np.float32)
+                    lv_norm = (np.log1p(self.df["numVotes"].values[top_pool]) / np.log1p(self.df["numVotes"].max())).astype(np.float32)
+                    ltr_X = np.column_stack([
+                        sim_c_s,
+                        meta_sim[top_pool],
+                        meta_sim[top_pool],
+                        (sim_scores[top_pool]),
+                        cf_boost[top_pool],
+                        cf_last_sim[top_pool],
+                        cf_max_sim[top_pool],
+                        meta_sim[top_pool],
+                        np.minimum(0.32, actor_boost[top_pool]),
+                        np.minimum(0.20, actor_boost[top_pool] * 0.5),
+                        b_norm,
+                        lv_norm,
+                    ]).astype(np.float32)
+                    ltr_preds = self.ltr_ranker.predict(ltr_X)
+                    p_min, p_max = float(np.min(ltr_preds)), float(np.max(ltr_preds))
+                    ltr_norm = (ltr_preds - p_min) / max(1e-6, p_max - p_min)
+                    final_scores[top_pool] = 0.55 * final_scores[top_pool] + 0.45 * ltr_norm - neg_penalty[top_pool]
 
         if excluded_all:
             ex_mask = self.df["tconst"].isin(excluded_all).values

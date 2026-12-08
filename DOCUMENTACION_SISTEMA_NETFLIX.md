@@ -1,6 +1,6 @@
-# 🎬 Guía Sencilla y Completa del Proyecto: Netflix Global Analytics (`v12.0`)
+# 🎬 Guía Sencilla y Completa del Proyecto: Netflix Global Analytics (`v13.0`)
 
-Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus modelos de Machine Learning con **Validación Cruzada `5-Fold K-Fold CV`**, su recomendador con **Filtrado Colaborativo Real (`MovieLens`)**, y cómo está diseñada su **interfaz minimalista centrada en los títulos**.
+Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus modelos de Machine Learning `v13.0` (**`5-Fold CV` + IDs canónicos `nconst` con Guionistas + corrección de supervivencia `IPSW` + `Empirical Bayes LCB` + `Isotonic TreeSHAP`**), su recomendador con **Proyección Colaborativa al `100%` del catálogo y `LightGBM LambdaMART`**, y su **interfaz minimalista centrada en los títulos**.
 
 > 📐 **¿Buscás el detalle matemático profundo, fórmulas, `5-Fold Stratified CV`, `Walk-Forward`, tablas comparativas `XGBoost` vs. `LightGBM` vs. `Random Forest` vs. `Regresión Logística`, anonimización `Country-Blind`, `TreeSHAP` y curvas `PR-AUC`?** Consultá **[`MODELOS_IA_Y_METRICAS_DETALLADAS.md`](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**.
 
@@ -68,28 +68,27 @@ Netflix/
 
 ---
 
-## 4. Cómo Funciona la IA Híbrida v9 con Filtrado Colaborativo Real (`MovieLens`)
+## 4. Cómo Funciona la IA Recomendadora Híbrida `v13.0` (`CF 100%` + `LambdaMART` + Decaimiento)
 
-1. **Fusión de Filtrado Colaborativo Humano + Contenido + Grafo:**
-   * Cruzamos por `imdbId` (`tconst`) las calificaciones de usuarios humanos reales del dataset público **MovieLens (GroupLens)**, entrenando embeddings colaborativos **`SVD 64d`** sobre la matriz dispersa usuario-película (qué ven juntas las personas reales más allá de las etiquetas) y combinándolos con **Dual TF-IDF L2**, **SVD Semántico (`96d`)** y **Grafo de Talentos 2-Hop (`66.030` actores)**.
+1. **Proyección Colaborativa al `100%` de Películas y Series + `LightGBM LambdaMART`:**
+   * Cruzamos las calificaciones de usuarios humanos reales de **MovieLens (GroupLens)** (`SVD 64d`) y proyectamos por `k-NN` semántico las restantes obras para cubrir el **`100,0%` del catálogo (`66.676` películas y series de TV)**.
+   * Aplicamos **decaimiento temporal exponencial** ($e^{-\lambda \Delta t}$) para priorizar la intención reciente del usuario y re-rankeamos con **`LightGBM LambdaMART`** entrenado sobre sesiones humanas disjuntas (`0%` fuga).
 2. **Evaluación *Leave-One-Out* Temporal sobre 400 Usuarios Humanos Reales (`8.042` candidatas @ `K=10`):**
-   * Ocultamos cronológicamente la última película favorita ($\ge 4.0\star$) de cada persona **antes** de entrenar el SVD colaborativo (**0% de fuga de datos**):
-     * **Solo Géneros:** `Recall@10 = 0,50%` | `NDCG@10 = 0,0018` | `Cobertura = 12,88%`
-     * **Popularidad Global Pura:** `Recall@10 = 2,75%` | `NDCG@10 = 0,0163` | `Cobertura = 0,16%` *(repite siempre los mismos éxitos)*
-     * **Solo Contenido + Grafo Actores:** `Recall@10 = 3,75%` | `NDCG@10 = 0,0248` | `Diversidad = 24,2%`
-     * **Híbrido Completo v9 (Colaborativo MovieLens + Contenido + Grafo):** **`Recall@10 = 4,75%` (`9,5x` vs. Géneros, `+73%` vs. Popularidad y `+27%` vs. Solo Contenido)** y **`NDCG@10 = 0,0260` (`14,4x` vs. Géneros)**, con **`119x` más cobertura de catálogo** que Popularidad.
+   * **Solo Géneros:** `Recall@10 = 0,50%` | `NDCG@10 = 0,0018`
+   * **Popularidad Global Pura:** `Recall@10 = 2,75%` | `NDCG@10 = 0,0163` | `Cobertura = 0,16%`
+   * **Solo Contenido + Grafo Actores:** `Recall@10 = 3,75%` | `NDCG@10 = 0,0248`
+   * **Híbrido Completo `v13.0` (CF 100% + LambdaMART + Recency Decay + Grafo):** **`Recall@10 = 5,75%` (`11,5x` vs. Géneros y `2,09x` vs. Popularidad)**, **`NDCG@10 = 0,0290` (`16,1x` vs. Géneros)**, **`Recall@100 = 25,75%`** y **`101x` más cobertura** que Popularidad.
 
 ---
 
-## 5. Pipeline Dual de Machine Learning `v12.0` (`5-Fold K-Fold CV` + `Country-Blind` + `TreeSHAP`) y Diseño Minimalista
+## 5. Pipeline Dual de Machine Learning `v13.0` (`5-Fold CV` + `Writers nconst` + `IPSW` + `EB-LCB`) y Diseño Minimalista
 
-1. **Predicción Ex-Ante de Éxito, Internacionalización y Ranking País (`src/investment_ml_model.py`):**
-   * Sobre `53.393` producciones (`2015–2023`), divide de forma estratificada en **`70% Train / 15% Validation / 15% Test`** antes de cualquier transformación y descarta las 11 variables post-estreno.
-   * **Validación Cruzada Estratificada `5-Fold CV` (`K=5`) sin fuga por fold:** Ajusta el preprocesador histórico, el `Pitch SVD 10d` y el `ColumnTransformer` estrictamente en los 4 folds de entrenamiento de cada iteración (`M1 LightGBM 0,5294 ± 0,0107`, `M1 XGBoost 0,5228 ± 0,0072`; `M2 LightGBM 0,7935 ± 0,0057`).
-   * **Anonimización `Country-Blind` + Grafo Pre-Estreno + `Classifier Chain` + `Walk-Forward`:** Oculta la bandera del país en $X$ para evitar sobreajuste (`+4,66 pp` de `PR-AUC` en `GroupKFold` sobre países nunca vistos: `0,4347 → 0,4813`), encadena fuera de muestra $\hat{P}(Y_1 \mid X, \hat{P}_{2,\text{oof}})$ y corona en **`Test (15%)`** a **`XGBoost Cost-Sensitive` (`PR-AUC = 0,5126`, `ROC-AUC = 0,8348`)**, **`LightGBM Cost-Sensitive` (`PR-AUC = 0,7927`, `ROC-AUC = 0,8602`)** y **`#1 KR - Corea del Sur`** en el Motor 3, con explicaciones exactas **`TreeSHAP`** en `< 1 ms`.
+1. **Predicción Ex-Ante Sin Fuga (`src/investment_ml_model.py`):**
+   * **Cero fuga de caché TMDB y sin `startYear` crudo:** Presupuestos hedónicos y semántica de título/género 100% uniformes en las `53.393` obras (`2015–2023`), con corrección de supervivencia **`IPSW`** sobre **`311.017` obras base de `title_basics`** y targets ajustados por exposición de cohorte.
+   * **Talento canónico `nconst` + Guionistas (`writers`):** `99,14%` de directores y `93,39%` de guionistas indexados por ID único `nm...` (rescatando `4.044` proyectos con director debutante).
+   * **Campeones Unificados + `Isotonic OOF` + `Empirical Bayes LCB`:** `XGBoost` en Éxito (`5-Fold = 0,5174 ± 0,0067`, `Val PR-AUC = 0,5520`, `Test PR-AUC = 0,4891`, `-27%` falsos positivos) y `LightGBM` en Internacionalización (`5-Fold = 0,8050 ± 0,0074`, `Test PR-AUC = 0,8054`), `Walk-Forward 2023` subiendo `+7,54 pp` en M2 (`0,8695`), **`TreeSHAP` C++ nativo** unificado con el simulador y ranking de países sin empates artificiales (**`Spearman ρ = 0,747`** en `Test`).
 2. **Interfaz Minimalista Centrada en Títulos (`web/`):**
-   * **Protagonismo del Título:** Hero tipográfico limpio, título siempre visible en reposo al pie de cada tarjeta (`.card-resting-scrim`), hover depurado y pósters editoriales minimalistas.
-   * **Ocultamiento de Información Secundaria (*Progressive Disclosure*):** Sin insignias ni botones innecesarios en barra superior (`Ctrl+D` reserva el debugger técnico), y con paneles desplegables `<details class="minimal-drawer">` para desplegar bajo demanda métricas secundarias del modal, simulador CAPEX, portafolio multi-país, laboratorio ML y causalidad.
+   * **Protagonismo del Título:** Hero limpio, título siempre visible en reposo en cada póster (`.card-resting-scrim`), hover depurado y divulgación progresiva mediante `<details class="minimal-drawer">`.
 
 ---
 

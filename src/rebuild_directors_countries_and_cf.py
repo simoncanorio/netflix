@@ -310,7 +310,136 @@ def build_movielens_collaborative_filtering():
     print(f"  -> Filtrado Colaborativo Real guardado en {time.time() - t0:.1f}s: {len(unique_items):,} películas con vectores CF ({n_comp}d) y {len(eval_rows)} sesiones humanas reales separadas sin fuga.")
 
 
+def enrich_canonical_nconsts_writers_and_original_titles():
+    """
+    Extrae IDs canónicos `nconst` de directores (`director_nconsts_str`) y guionistas (`writer_nconsts_str`),
+    nombres reales de guionistas (`writers_str`) desde `title.crew.tsv.gz` + `name.basics.tsv.gz`,
+    y `originalTitle` uniforme al 100% desde `title.basics.tsv.gz` para eliminar homónimos y cold-start.
+    """
+    t0 = time.time()
+    master_p = PARQUET_FILES["master"]
+    cast_p = PARQUET_FILES["cast"]
+    anom_p = PARQUET_DIR / "ml_raw_anomalies_2015_2023.parquet"
+    crew_raw = RAW_DATASETS["crew"]
+    names_raw = RAW_DATASETS["names"]
+    basics_raw = RAW_DATASETS["basics"]
+
+    print("\n[v13 Enrichment] Extrayendo director_nconsts, writer_nconsts, writers_str y originalTitle con DuckDB...")
+    con = duckdb.connect()
+
+    union_anom = f"UNION SELECT DISTINCT tconst FROM '{anom_p.as_posix()}'" if anom_p.exists() else ""
+    crew_df = con.execute(f"""
+        WITH target_ids AS (
+            SELECT DISTINCT tconst FROM '{master_p.as_posix()}'
+            {union_anom}
+        ),
+        crew_matched AS (
+            SELECT
+                c.tconst,
+                ARRAY_TO_STRING(LIST_SLICE(STRING_SPLIT(COALESCE(c.directors, ''), ','), 1, 3), ',') AS director_nconsts_str,
+                ARRAY_TO_STRING(LIST_SLICE(STRING_SPLIT(COALESCE(c.writers, ''), ','), 1, 3), ',') AS writer_nconsts_str,
+                LIST_SLICE(STRING_SPLIT(COALESCE(c.writers, ''), ','), 1, 3) AS writer_list
+            FROM read_csv(
+                '{crew_raw.as_posix()}',
+                delim='\\t', header=true, nullstr='\\N', quote='', compression='gzip',
+                columns={{'tconst': 'VARCHAR', 'directors': 'VARCHAR', 'writers': 'VARCHAR'}}
+            ) c
+            INNER JOIN target_ids t ON c.tconst = t.tconst
+        )
+        SELECT tconst, director_nconsts_str, writer_nconsts_str
+        FROM crew_matched
+    """).df()
+
+    writer_names_df = con.execute(f"""
+        WITH target_ids AS (
+            SELECT DISTINCT tconst FROM '{master_p.as_posix()}'
+        ),
+        writers_unnested AS (
+            SELECT
+                c.tconst,
+                UNNEST(LIST_SLICE(STRING_SPLIT(c.writers, ','), 1, 3)) AS nconst
+            FROM read_csv(
+                '{crew_raw.as_posix()}',
+                delim='\\t', header=true, nullstr='\\N', quote='', compression='gzip',
+                columns={{'tconst': 'VARCHAR', 'directors': 'VARCHAR', 'writers': 'VARCHAR'}}
+            ) c
+            INNER JOIN target_ids t ON c.tconst = t.tconst
+            WHERE c.writers IS NOT NULL AND c.writers != ''
+        ),
+        distinct_w AS (
+            SELECT DISTINCT nconst FROM writers_unnested
+        ),
+        names_w AS (
+            SELECT n.nconst, n.primaryName
+            FROM read_csv(
+                '{names_raw.as_posix()}',
+                delim='\\t', header=true, nullstr='\\N', quote='', compression='gzip',
+                columns={{
+                    'nconst': 'VARCHAR', 'primaryName': 'VARCHAR', 'birthYear': 'VARCHAR',
+                    'deathYear': 'VARCHAR', 'primaryProfession': 'VARCHAR', 'knownForTitles': 'VARCHAR'
+                }}
+            ) n
+            INNER JOIN distinct_w dw ON n.nconst = dw.nconst
+            WHERE n.primaryName IS NOT NULL
+        )
+        SELECT wu.tconst, STRING_AGG(nw.primaryName, ', ') AS writers_str
+        FROM writers_unnested wu
+        INNER JOIN names_w nw ON wu.nconst = nw.nconst
+        GROUP BY wu.tconst
+    """).df()
+
+    orig_df = con.execute(f"""
+        WITH target_ids AS (
+            SELECT DISTINCT tconst FROM '{master_p.as_posix()}'
+            {union_anom}
+        )
+        SELECT b.tconst, COALESCE(b.originalTitle, b.primaryTitle) AS originalTitle
+        FROM read_csv(
+            '{basics_raw.as_posix()}',
+            delim='\\t', header=true, nullstr='\\N', quote='', compression='gzip'
+        ) b
+        INNER JOIN target_ids t ON b.tconst = t.tconst
+    """).df()
+
+    df_cast = con.execute(f"SELECT * FROM '{cast_p.as_posix()}'").df()
+    df_master = con.execute(f"SELECT * FROM '{master_p.as_posix()}'").df()
+    con.close()
+
+    dir_nc_map = dict(zip(crew_df["tconst"], crew_df["director_nconsts_str"].fillna("")))
+    wri_nc_map = dict(zip(crew_df["tconst"], crew_df["writer_nconsts_str"].fillna("")))
+    wri_nm_map = dict(zip(writer_names_df["tconst"], writer_names_df["writers_str"].fillna("")))
+    orig_map = dict(zip(orig_df["tconst"], orig_df["originalTitle"].fillna("")))
+
+    df_cast["director_nconsts_str"] = df_cast["tconst"].map(dir_nc_map).fillna("")
+    df_cast["writer_nconsts_str"] = df_cast["tconst"].map(wri_nc_map).fillna("")
+    df_cast["writers_str"] = df_cast["tconst"].map(wri_nm_map).fillna("")
+    df_cast.to_parquet(cast_p, engine="pyarrow", compression="snappy", index=False)
+
+    df_master["originalTitle"] = df_master["tconst"].map(orig_map).fillna(df_master["primaryTitle"])
+    df_master.to_parquet(master_p, engine="pyarrow", compression="snappy", index=False)
+
+    if anom_p.exists():
+        df_anom = pd.read_parquet(anom_p)
+        df_anom["originalTitle"] = df_anom["tconst"].map(orig_map).fillna(df_anom["primaryTitle"])
+        df_anom["director_nconsts_str"] = df_anom["tconst"].map(dir_nc_map).fillna("")
+        df_anom["writer_nconsts_str"] = df_anom["tconst"].map(wri_nc_map).fillna("")
+        df_anom["nconsts_str"] = df_anom.get("nconsts_str", pd.Series([""] * len(df_anom))).fillna("")
+        df_anom.to_parquet(anom_p, engine="pyarrow", compression="snappy", index=False)
+
+    w_cov = round((df_cast["writer_nconsts_str"].str.len() > 2).mean() * 100, 2)
+    d_cov = round((df_cast["director_nconsts_str"].str.len() > 2).mean() * 100, 2)
+    print(
+        f"  -> [v13 Enrichment] Completado en {time.time() - t0:.1f}s | "
+        f"director_nconsts={d_cov}% | writer_nconsts={w_cov}% | originalTitle=100.0%"
+    )
+
+
 if __name__ == "__main__":
-    rebuild_directors_in_movie_cast()
-    rebuild_true_domestic_countries()
-    build_movielens_collaborative_filtering()
+    import sys as _sys
+    if "--enrich-v13-only" in _sys.argv:
+        enrich_canonical_nconsts_writers_and_original_titles()
+    else:
+        rebuild_directors_in_movie_cast()
+        rebuild_true_domestic_countries()
+        enrich_canonical_nconsts_writers_and_original_titles()
+        build_movielens_collaborative_filtering()
