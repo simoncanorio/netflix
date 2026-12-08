@@ -1746,6 +1746,11 @@ function renderWorldMapPlotly(ranking, metricKey) {
     multiplicador_doblaje: "Mult. Doblaje"
   };
 
+  const T = window.SWD_DARK_THEME || {
+    accent: "#38BDF8", contrast: "#F59E0B", contextLight: "#475569", contextMid: "#64748B",
+    monoScale: [[0.0, "#141A23"], [0.3, "#172E47"], [0.6, "#1D4E89"], [0.85, "#0284C7"], [1.0, "#38BDF8"]]
+  };
+
   const trace = {
     type: "choropleth",
     locationmode: "ISO-3",
@@ -1754,17 +1759,15 @@ function renderWorldMapPlotly(ranking, metricKey) {
     text: hoverTexts,
     hoverinfo: "text",
     customdata: customData,
-    colorscale: [
-      [0.0, "#1f1f1f"],
-      [0.25, "#5c1014"],
-      [0.55, "#b80710"],
-      [0.8, "#e50914"],
-      [1.0, "#ffbe0b"]
-    ],
-    marker: { line: { color: "#333", width: 0.7 } },
+    colorscale: T.monoScale,
+    marker: { line: { color: "#263040", width: 0.6 } },
     colorbar: {
-      title: { text: metricTitles[metricKey] || "Valor", font: { color: "#ccc", size: 11 } },
-      tickfont: { color: "#aaa", size: 10 },
+      title: { text: metricTitles[metricKey] || "Valor", font: { color: "#cbd5e1", size: 10.5 } },
+      tickvals: [Math.min(...zValues), Math.max(...zValues)],
+      ticktext: ["BAJO", "ALTO"],
+      tickfont: { color: "#94a3b8", size: 9.5 },
+      len: 0.65,
+      thickness: 12,
       bgcolor: "rgba(0,0,0,0)"
     }
   };
@@ -1803,18 +1806,19 @@ function renderQuadrantScatterPlotly(ranking, benchmark) {
   const chartEl = document.getElementById("quadrant-scatter-plotly");
   if (!chartEl || typeof Plotly === "undefined") return;
 
+  const T = window.SWD_DARK_THEME || { accent: "#38BDF8", contrast: "#F59E0B", contextLight: "#475569", grid: "#1F2937" };
   const topRows = ranking.slice(0, 32);
   const xReach = topRows.map(r => r.promedio_regiones);
   const yBayes = topRows.map(r => r.rating_bayesiano_medio);
-  const sizes = topRows.map(r => Math.max(11, Math.min(42, Math.sqrt(r.millones_horas_netflix || 10) * 1.15)));
-  const labels = topRows.map(r => r.codigo_pais);
+  const sizes = topRows.map(r => Math.max(10, Math.min(38, Math.sqrt(r.millones_horas_netflix || 10) * 1.1)));
+  // Etiquetar en pantalla sólo las '2 perlas' para evitar superposición de 32 etiquetas ISO
+  const prioritySet = new Set(["KR", "IN", "JP", "ES", "AR", "TR", "DK", "RO", "TH", "CL"]);
+  const labels = topRows.map(r => prioritySet.has(r.codigo_pais) ? r.codigo_pais : "");
   const customData = topRows.map(r => r.codigo_pais);
   const colors = topRows.map(r => {
-    if (r.estrategia_netflix.includes("Tier 1")) return "#e50914";
-    if (r.estrategia_netflix.includes("Joya")) return "#ffc107";
-    if (r.estrategia_netflix.includes("Co-Producción")) return "#2a9d8f";
-    if (r.estrategia_netflix.includes("Restringido")) return "#6c757d";
-    return "#46d369";
+    if (r.estrategia_netflix.includes("Tier 1")) return T.accent;
+    if (r.estrategia_netflix.includes("Joya")) return T.contrast;
+    return T.contextLight;
   });
 
   const hoverTexts = topRows.map(r =>
@@ -1893,40 +1897,42 @@ function renderQuadrantScatterPlotly(ranking, benchmark) {
 function renderDubbingBarPlotly(ranking) {
   const chartEl = document.getElementById("dubbing-bar-plotly");
   if (!chartEl || typeof Plotly === "undefined") return;
+  const T = window.SWD_DARK_THEME || { accent: "#38BDF8", contextLight: "#475569", bg: "#181818", grid: "#1F2937" };
 
-  const top10 = ranking.slice(0, 10);
-  const countries = top10.map(r => r.codigo_pais);
-  const reachDubbed = top10.map(r => r.reach_con_doblaje);
-  const reachSubOnly = top10.map(r => r.reach_sin_doblaje);
+  // Barras horizontales ordenadas (SWD Lección 1): compara directamente alcance con vs. sin localización
+  const top8 = [...ranking.slice(0, 8)].sort((a, b) => a.reach_con_doblaje - b.reach_con_doblaje);
+  const countries = top8.map(r => r.pais);
 
   const traceSub = {
-    x: countries,
-    y: reachSubOnly,
+    y: countries,
+    x: top8.map(r => r.reach_sin_doblaje),
     name: "Solo Subtitulado (<4 idiomas)",
     type: "bar",
-    marker: { color: "#444" }
+    orientation: "h",
+    marker: { color: T.contextLight }
   };
 
   const traceDub = {
-    x: countries,
-    y: reachDubbed,
-    name: "Con Doblaje Multi-Idioma (≥4 idiomas)",
+    y: countries,
+    x: top8.map(r => r.reach_con_doblaje),
+    name: "Localización Multi-Idioma (≥4 idiomas)",
     type: "bar",
-    marker: { color: "#e50914" }
+    orientation: "h",
+    marker: { color: T.accent },
+    text: top8.map(r => `${r.reach_con_doblaje} países`),
+    textposition: "outside",
+    cliponaxis: false
   };
 
   const layout = {
     barmode: "group",
+    bargap: 0.25,
     paper_bgcolor: "#181818",
     plot_bgcolor: "#181818",
-    margin: { l: 44, r: 16, t: 24, b: 38 },
-    legend: { orientation: "h", y: 1.12, font: { color: "#ccc", size: 10.5 } },
-    xaxis: { tickfont: { color: "#ccc" }, gridcolor: "#222" },
-    yaxis: {
-      title: { text: "N° de Mercados Alcanzados", font: { color: "#bbb", size: 11 } },
-      tickfont: { color: "#999" },
-      gridcolor: "#262626"
-    }
+    margin: { l: 132, r: 58, t: 26, b: 28 },
+    legend: { orientation: "h", x: 0, y: 1.15, font: { color: "#cbd5e1", size: 10.5 } },
+    xaxis: { showticklabels: false, showgrid: false, zeroline: false },
+    yaxis: { tickfont: { color: "#e2e8f0", size: 10.5 }, showgrid: false }
   };
 
   Plotly.newPlot(chartEl, [traceSub, traceDub], layout, { responsive: true, displayModeBar: false });
@@ -1935,45 +1941,50 @@ function renderDubbingBarPlotly(ranking) {
 function renderHistoryErasPlotly(erasHistory) {
   const chartEl = document.getElementById("history-eras-plotly");
   if (!chartEl || typeof Plotly === "undefined" || !erasHistory || erasHistory.length === 0) return;
+  const T = window.SWD_DARK_THEME || { accent: "#38BDF8", contextMid: "#64748B", grid: "#1F2937" };
 
   const eras = erasHistory.map(e => e.era);
   const nonAnglo = erasHistory.map(e => e.spillover_no_anglo);
   const anglo = erasHistory.map(e => e.spillover_anglo);
 
-  const traceNonAnglo = {
-    x: eras,
-    y: nonAnglo,
-    name: "Contenido Internacional (No-US/UK)",
-    type: "scatter",
-    mode: "lines+markers",
-    line: { color: "#e50914", width: 3 },
-    marker: { size: 9, color: "#e50914" }
-  };
-
+  // SWD Lección 2: sin marcadores intermedios en líneas, foco en Internacional (#38BDF8) y contexto US/UK en gris
   const traceAnglo = {
     x: eras,
     y: anglo,
-    name: "Contenido Anglosajón (US/UK)",
+    name: "Contexto Anglosajón (US/UK)",
     type: "scatter",
-    mode: "lines+markers",
-    line: { color: "#888", width: 2, dash: "dot" },
-    marker: { size: 7, color: "#888" }
+    mode: "lines",
+    line: { color: T.contextMid, width: 2, dash: "dash" }
+  };
+
+  const traceNonAnglo = {
+    x: eras,
+    y: nonAnglo,
+    name: "Internacional (No-US/UK)",
+    type: "scatter",
+    mode: "lines+text",
+    text: nonAnglo.map((v, idx) => (idx === 0 || idx === nonAnglo.length - 1) ? `${v}%` : ""),
+    textposition: "top center",
+    textfont: { color: T.accent, size: 10.5 },
+    line: { color: T.accent, width: 3.2 }
   };
 
   const layout = {
     paper_bgcolor: "#181818",
     plot_bgcolor: "#181818",
-    margin: { l: 44, r: 16, t: 24, b: 44 },
-    legend: { orientation: "h", y: 1.15, font: { color: "#ccc", size: 10.5 } },
-    xaxis: { tickfont: { color: "#ccc", size: 10 }, gridcolor: "#222" },
+    margin: { l: 46, r: 18, t: 28, b: 42 },
+    legend: { orientation: "h", x: 0, y: 1.16, font: { color: "#cbd5e1", size: 10.5 } },
+    xaxis: { tickfont: { color: "#cbd5e1", size: 10 }, showgrid: false },
     yaxis: {
-      title: { text: "% Títulos con Derrame Internacional (≥5 regiones)", font: { color: "#bbb", size: 10.5 } },
-      tickfont: { color: "#999" },
-      gridcolor: "#262626"
+      title: { text: "Obras con ≥5 mercados (%)", font: { color: "#94a3b8", size: 10.5 } },
+      tickfont: { color: "#94a3b8" },
+      ticksuffix: "%",
+      range: [0, 106],
+      gridcolor: T.grid
     }
   };
 
-  Plotly.newPlot(chartEl, [traceNonAnglo, traceAnglo], layout, { responsive: true, displayModeBar: false });
+  Plotly.newPlot(chartEl, [traceAnglo, traceNonAnglo], layout, { responsive: true, displayModeBar: false });
 }
 
 async function loadCountryCarousel(countryCode, countryName) {
@@ -2520,23 +2531,29 @@ function renderCountryGenreHeatmapPlotly(spec, ranking) {
   const chartEl = document.getElementById("country-genre-heatmap-plotly");
   const stripEl = document.getElementById("flagship-genres-strip");
   if (!chartEl || typeof Plotly === "undefined" || !spec || !spec.z_matrix) return;
+  const T = window.SWD_DARK_THEME || {
+    monoScale: [[0.0, "#141A23"], [0.3, "#172E47"], [0.6, "#1D4E89"], [0.85, "#0284C7"], [1.0, "#38BDF8"]]
+  };
 
+  // SWD Lección 1: Heatmap en escala monocromática de saturación con leyenda limpia BAJO–ALTO y valores destacados
+  const textMat = spec.z_matrix.map(row => row.map(v => Number(v) >= 82 ? String(Math.round(v)) : ""));
   const trace = {
     type: "heatmap",
     x: spec.genres_es,
     y: spec.countries_labels,
     z: spec.z_matrix,
-    colorscale: [
-      [0.0, "#191919"],
-      [0.35, "#4a1216"],
-      [0.65, "#b80710"],
-      [0.85, "#e50914"],
-      [1.0, "#ffc107"]
-    ],
+    text: textMat,
+    texttemplate: "<b>%{text}</b>",
+    textfont: { color: "#FFFFFF", size: 10 },
+    colorscale: T.monoScale,
     hovertemplate: "<b>%{y}</b> • Género: <b>%{x}</b><br>Índice Ventaja Cultural: <b>%{z}/100</b><extra></extra>",
     colorbar: {
-      title: { text: "Ventaja (0-100)", font: { color: "#ccc", size: 10.5 } },
-      tickfont: { color: "#aaa", size: 10 }
+      title: { text: "Especialización", font: { color: "#cbd5e1", size: 10 } },
+      tickvals: [20, 95],
+      ticktext: ["BAJO", "ALTO"],
+      tickfont: { color: "#94a3b8", size: 9.5 },
+      thickness: 11,
+      len: 0.72
     }
   };
 

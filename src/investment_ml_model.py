@@ -2009,6 +2009,8 @@ def run_investment_ml_pipeline() -> dict:
     (REPORTS_DIR / "investment_ml_metrics.json").write_text(
         json.dumps(summary_payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    from src.swd_ml_figures import render_all_swd_ml_figures
+    render_all_swd_ml_figures(summary_payload)
     print(
         f"\n[✓] Pipeline ML v13.0 completado en {time.time() - t0:.2f}s | "
         f"Top #1 País: {df_open_countries.iloc[0]['pais']} ({df_open_countries.iloc[0]['ml_investment_recommendation_score']}) | "
@@ -2202,5 +2204,9 @@ def predict_project_live(params: dict) -> dict:
 
 
 if __name__ == "__main__":
-    from src.investment_ml_model import run_investment_ml_pipeline as _run_clean
-    _run_clean()
+    if "--render-figures-only" in sys.argv:
+        from src.swd_ml_figures import render_all_swd_ml_figures
+        render_all_swd_ml_figures()
+    else:
+        from src.investment_ml_model import run_investment_ml_pipeline as _run_clean
+        _run_clean()

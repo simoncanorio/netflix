@@ -15,6 +15,29 @@ const BANDIT_IMPRESSION_STATE = {
   observer: null
 };
 
+// Configuración Centralizada Storytelling with Data para Gráficos Interactivos Oscuros (100% accesible, cero rojo+verde)
+window.SWD_DARK_THEME = {
+  bg: "#121212",
+  cardBg: "#161616",
+  title: "#F1F5F9",
+  subtitle: "#94A3B8",
+  axis: "#94A3B8",
+  grid: "#1F2937",
+  spine: "#334155",
+  contextLight: "#475569",
+  contextMid: "#64748B",
+  accent: "#38BDF8",       // Foco primario: Azul Cobalto Claro (accesible para daltonismo)
+  accentDeep: "#0284C7",
+  contrast: "#F59E0B",     // Foco secundario / contraste: Ámbar Cálido
+  monoScale: [
+    [0.0, "#141A23"],
+    [0.25, "#172E47"],
+    [0.55, "#1D4E89"],
+    [0.80, "#0284C7"],
+    [1.0, "#38BDF8"]
+  ]
+};
+
 function initAccessibilityAndTouchEnhancements() {
   // Redimensionar automáticamente gráficos Plotly al desplegar cualquier acordeón minimalista (<details>)
   document.querySelectorAll("details.minimal-drawer").forEach(det => {
@@ -207,73 +230,85 @@ async function loadAndRenderMLInvestmentLab() {
 
 function renderMLValidationCurvesPlotly(ml) {
   if (typeof Plotly === "undefined" || !ml.interactive_curves) return;
-  const getStyle = (mName) => {
-    if (mName.includes("Logistic")) return { color: "#ff9f1c", dash: "dashdot", width: 1.8 };
-    if (mName.includes("Decision Tree")) return { color: "#8d99ae", dash: "dot", width: 1.6 };
-    if (mName.includes("Random Forest")) return { color: "#2a9d8f", dash: "dash", width: 2.0 };
-    if (mName.includes("XGBoost")) return { color: "#4cc9f0", dash: "solid", width: 2.5 };
-    return { color: "#e50914", dash: "solid", width: 2.7 };
+  const T = window.SWD_DARK_THEME;
+  const champ1 = ml.stage4_selected_champions?.model_1_success?.selected_algorithm || "";
+  const champ2 = ml.stage4_selected_champions?.model_2_internationalization?.selected_algorithm || "";
+
+  // Jerarquía SWD: 'todo a gris primero', baseline lineal en ámbar punteado, sólo el campeón en azul intenso
+  const getStyle = (mName, champKey) => {
+    if (mName === champKey) return { color: T.accent, dash: "solid", width: 3.0 };
+    if (mName.includes("Logistic")) return { color: T.contrast, dash: "dash", width: 1.9 };
+    return { color: T.contextLight, dash: "solid", width: 1.3 };
   };
 
   const baseLayout = (xTitle, yTitle) => ({
-    paper_bgcolor: "#121212",
-    plot_bgcolor: "#121212",
-    margin: { l: 44, r: 14, t: 10, b: 38 },
-    legend: { font: { color: "#ccc", size: 9.5 }, bgcolor: "rgba(18,18,18,0.75)", x: 0.02, y: 0.04 },
-    xaxis: { title: { text: xTitle, font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1] },
-    yaxis: { title: { text: yTitle, font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1.02] }
+    paper_bgcolor: T.bg,
+    plot_bgcolor: T.bg,
+    margin: { l: 48, r: 16, t: 10, b: 40 },
+    legend: { font: { color: T.subtitle, size: 9.3 }, bgcolor: "rgba(18,18,18,0.0)", x: 0.02, y: 0.04 },
+    xaxis: { title: { text: xTitle, font: { color: T.axis, size: 10.5 } }, tickfont: { color: T.axis }, showgrid: false, linecolor: T.spine, range: [0, 100], ticksuffix: "%" },
+    yaxis: { title: { text: yTitle, font: { color: T.axis, size: 10.5 } }, tickfont: { color: T.axis }, gridcolor: T.grid, linecolor: T.spine, range: [0, 102], ticksuffix: "%" }
   });
 
   [
-    ["model_1_success", "ml-plotly-pr-m1", "ml-plotly-roc-m1", (ml.stratified_split?.y_success_prevalence_pct?.validation || 14.77) / 100],
-    ["model_2_internationalization", "ml-plotly-pr-m2", "ml-plotly-roc-m2", (ml.stratified_split?.y_intl_prevalence_pct?.validation || 33.09) / 100]
-  ].forEach(([taskKey, prId, rocId, prevBase]) => {
+    ["model_1_success", "ml-plotly-pr-m1", "ml-plotly-roc-m1", ml.stratified_split?.y_success_prevalence_pct?.validation || 16.11, champ1],
+    ["model_2_internationalization", "ml-plotly-pr-m2", "ml-plotly-roc-m2", ml.stratified_split?.y_intl_prevalence_pct?.validation || 36.56, champ2]
+  ].forEach(([taskKey, prId, rocId, prevBasePct, champKey]) => {
     const prBox = document.getElementById(prId);
     const rocBox = document.getElementById(rocId);
     const prDict = ml.interactive_curves.validation_pr?.[taskKey] || {};
     const rocDict = ml.interactive_curves.validation_roc?.[taskKey] || {};
     const metricsDict = ml.stage3_validation_comparison?.[taskKey] || {};
 
+    const orderedEntries = (dictObj) => Object.entries(dictObj).sort(([a], [b]) => {
+      const rank = (k) => (k === champKey ? 2 : (k.includes("Logistic") ? 1 : 0));
+      return rank(a) - rank(b);
+    });
+
     if (prBox) {
-      const prTraces = Object.entries(prDict).map(([mName, xy]) => {
-        const st = getStyle(mName);
-        const prVal = metricsDict[mName]?.pr_auc?.toFixed(4) || "";
+      const prTraces = orderedEntries(prDict).map(([mName, xy]) => {
+        const st = getStyle(mName, champKey);
+        const prVal = metricsDict[mName]?.pr_auc?.toFixed(3) || "";
+        const isFocus = mName === champKey || mName.includes("Logistic");
         return {
-          x: xy.x,
-          y: xy.y,
+          x: xy.x.map(v => v * 100),
+          y: xy.y.map(v => v * 100),
           mode: "lines",
-          name: `${mName.replace(/^\d+\.\s*/, "").split(" (")[0]} (${prVal})`,
+          showlegend: isFocus,
+          name: `${mName === champKey ? "Campeón: " : "Baseline: "}${mName.replace(/^\d+\.\s*/, "").split(" (")[0]} (${prVal})`,
           line: { color: st.color, dash: st.dash, width: st.width }
         };
       });
       prTraces.push({
-        x: [0, 1], y: [prevBase, prevBase], mode: "lines",
-        name: `Base Azar (${prevBase.toFixed(3)})`,
-        line: { color: "#666", dash: "dot", width: 1.2 }
+        x: [0, 100], y: [prevBasePct, prevBasePct], mode: "lines",
+        name: `Azar base (${prevBasePct.toFixed(1)}%)`,
+        line: { color: T.contextMid, dash: "dot", width: 1.2 }
       });
-      const layPR = baseLayout("Recall (Sensibilidad)", "Precision (Acierto)");
-      layPR.legend = { font: { color: "#ccc", size: 9.2 }, bgcolor: "rgba(18,18,18,0.75)", x: 0.42, y: 0.98 };
+      const layPR = baseLayout("Recall (% positivos detectados)", "Precisión (% aciertos)");
+      layPR.legend = { font: { color: "#cbd5e1", size: 9.4 }, bgcolor: "rgba(18,18,18,0.0)", x: 0.36, y: 0.98 };
       Plotly.newPlot(prBox, prTraces, layPR, { responsive: true, displayModeBar: false });
     }
 
     if (rocBox) {
-      const rocTraces = Object.entries(rocDict).map(([mName, xy]) => {
-        const st = getStyle(mName);
-        const aucVal = metricsDict[mName]?.roc_auc?.toFixed(4) || "";
+      const rocTraces = orderedEntries(rocDict).map(([mName, xy]) => {
+        const st = getStyle(mName, champKey);
+        const aucVal = metricsDict[mName]?.roc_auc?.toFixed(3) || "";
+        const isFocus = mName === champKey || mName.includes("Logistic");
         return {
-          x: xy.x,
-          y: xy.y,
+          x: xy.x.map(v => v * 100),
+          y: xy.y.map(v => v * 100),
           mode: "lines",
-          name: `${mName.replace(/^\d+\.\s*/, "").split(" (")[0]} (${aucVal})`,
+          showlegend: isFocus,
+          name: `${mName === champKey ? "Campeón: " : "Baseline: "}${mName.replace(/^\d+\.\s*/, "").split(" (")[0]} (${aucVal})`,
           line: { color: st.color, dash: st.dash, width: st.width }
         };
       });
       rocTraces.push({
-        x: [0, 1], y: [0, 1], mode: "lines", name: "Azar (0.500)",
-        line: { color: "#555", dash: "dot", width: 1.2 }
+        x: [0, 100], y: [0, 100], mode: "lines", name: "Azar (0.500)",
+        line: { color: T.contextMid, dash: "dot", width: 1.2 }
       });
-      const layROC = baseLayout("False Positive Rate", "True Positive Rate (Recall)");
-      layROC.legend = { font: { color: "#ccc", size: 9.2 }, bgcolor: "rgba(18,18,18,0.75)", x: 0.45, y: 0.04 };
+      const layROC = baseLayout("Tasa de Falsos Positivos", "Sensibilidad (Recall)");
+      layROC.legend = { font: { color: "#cbd5e1", size: 9.4 }, bgcolor: "rgba(18,18,18,0.0)", x: 0.38, y: 0.05 };
       Plotly.newPlot(rocBox, rocTraces, layROC, { responsive: true, displayModeBar: false });
     }
   });
@@ -281,32 +316,35 @@ function renderMLValidationCurvesPlotly(ml) {
 
 function renderMLTestRealityAndCalibration(ml) {
   if (typeof Plotly === "undefined") return;
+  const T = window.SWD_DARK_THEME;
   const countries = (ml.country_investment_engine_test_contrast?.top_15_recommended_countries || []).slice(0, 10).reverse();
   const cBox = document.getElementById("ml-plotly-country-contrast");
   if (cBox && countries.length) {
+    // Contraste accesible Azul Cobalto (Realidad Test) vs Ámbar (Predicción Ex-Ante), cero rojo+verde
     Plotly.newPlot(cBox, [
       {
         type: "bar", orientation: "h",
         y: countries.map(c => c.pais),
         x: countries.map(c => c.pred_top30_slate_conjunto_pct),
-        name: "Predicho por ML Country-Blind (Top 30%)",
-        marker: { color: "#e50914" }
+        name: "Predicho Ex-Ante (Empirical Bayes)",
+        marker: { color: T.contrast }
       },
       {
         type: "bar", orientation: "h",
         y: countries.map(c => c.pais),
         x: countries.map(c => c.real_test_top30_seleccionado_exito_intl_pct),
         name: "Realidad Observada en Test (15%)",
-        marker: { color: "#46d369" }
+        marker: { color: T.accent }
       }
     ], {
       barmode: "group",
-      paper_bgcolor: "#121212",
-      plot_bgcolor: "#121212",
-      margin: { l: 125, r: 16, t: 10, b: 38 },
-      legend: { orientation: "h", y: 1.13, font: { color: "#ccc", size: 10 } },
-      xaxis: { title: { text: "% Éxito + Internacionalización Conjunta", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222" },
-      yaxis: { tickfont: { color: "#ddd", size: 10.5 } }
+      bargap: 0.24,
+      paper_bgcolor: T.bg,
+      plot_bgcolor: T.bg,
+      margin: { l: 132, r: 18, t: 24, b: 38 },
+      legend: { orientation: "h", x: 0, y: 1.13, font: { color: "#cbd5e1", size: 10 } },
+      xaxis: { title: { text: "Tasa Conjunta Éxito + Exportación (%)", font: { color: T.axis, size: 10.5 } }, tickfont: { color: T.axis }, gridcolor: T.grid, ticksuffix: "%" },
+      yaxis: { tickfont: { color: "#e2e8f0", size: 10.5 }, showgrid: false }
     }, { responsive: true, displayModeBar: false });
   }
 
@@ -315,16 +353,16 @@ function renderMLTestRealityAndCalibration(ml) {
   const cal2 = ml.interactive_curves?.test_calibration?.model_2_internationalization;
   if (calBox && cal1 && cal2) {
     Plotly.newPlot(calBox, [
-      { x: [0, 1], y: [0, 1], mode: "lines", name: "Ideal 45°", line: { color: "#777", dash: "dash" } },
-      { x: cal1.pred, y: cal1.real, mode: "lines+markers", name: "Modelo 1 Éxito (Test)", line: { color: "#e50914", width: 2.5 }, marker: { size: 7 } },
-      { x: cal2.pred, y: cal2.real, mode: "lines+markers", name: "Modelo 2 Internacional (Test)", line: { color: "#4cc9f0", width: 2.5 }, marker: { size: 7 } }
+      { x: [0, 100], y: [0, 100], mode: "lines", name: "Calibración Ideal 1:1", line: { color: T.contextMid, dash: "dash", width: 1.3 } },
+      { x: cal1.pred.map(v => v * 100), y: cal1.real.map(v => v * 100), mode: "lines", name: "Modelo 1 Éxito (Test)", line: { color: T.accent, width: 2.8 } },
+      { x: cal2.pred.map(v => v * 100), y: cal2.real.map(v => v * 100), mode: "lines", name: "Modelo 2 Exportación (Test)", line: { color: T.contrast, width: 2.8 } }
     ], {
-      paper_bgcolor: "#121212",
-      plot_bgcolor: "#121212",
-      margin: { l: 46, r: 16, t: 10, b: 38 },
-      legend: { x: 0.03, y: 0.96, font: { color: "#ccc", size: 10 } },
-      xaxis: { title: { text: "Probabilidad Predicha Ex-Ante", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1] },
-      yaxis: { title: { text: "Frecuencia Real en Test (15%)", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222", range: [0, 1] }
+      paper_bgcolor: T.bg,
+      plot_bgcolor: T.bg,
+      margin: { l: 48, r: 16, t: 24, b: 38 },
+      legend: { orientation: "h", x: 0, y: 1.13, font: { color: "#cbd5e1", size: 10 } },
+      xaxis: { title: { text: "Probabilidad Predicha Ex-Ante", font: { color: T.axis, size: 10.5 } }, tickfont: { color: T.axis }, showgrid: false, linecolor: T.spine, range: [0, 100], ticksuffix: "%" },
+      yaxis: { title: { text: "Frecuencia Real en Test (15%)", font: { color: T.axis, size: 10.5 } }, tickfont: { color: T.axis }, gridcolor: T.grid, range: [0, 102], ticksuffix: "%" }
     }, { responsive: true, displayModeBar: false });
   }
 
@@ -493,26 +531,30 @@ function renderMLRecommenderAndSimulator(ml) {
 
   const prRecEl = document.getElementById("ml-plotly-rec-pr");
   if (prRecEl && typeof Plotly !== "undefined" && models.Hibrido_NLP_Grafo_v5) {
+    const T = window.SWD_DARK_THEME;
+    // Barras horizontales ordenadas: foco exclusivo en LambdaMART (#38BDF8), baselines en gris neutro (#475569)
     const namesMap = [
-      ["Hibrido_NLP_Grafo_v5", "Híbrido CF+NLP+Grafo", "#e50914"],
-      ["Solo_Contenido_y_Grafo", "Contenido+Grafo", "#2a9d8f"],
-      ["Baseline_Popularidad", "Popularidad Pura", "#ff9f1c"],
-      ["Baseline_Solo_Generos", "Solo Géneros", "#777777"]
+      ["Baseline_Solo_Generos", "Solo Géneros", T.contextLight],
+      ["Baseline_Popularidad", "Popularidad Global", T.contextLight],
+      ["Solo_Contenido_y_Grafo", "Contenido + Grafo 2-Hop", T.contextLight],
+      ["Hibrido_NLP_Grafo_v5", "Híbrido v13 (LambdaMART)", T.accent]
     ];
     Plotly.newPlot(prRecEl, [{
       type: "bar",
-      x: namesMap.map(x => x[1]),
-      y: namesMap.map(x => models[x[0]]?.recall_at_10_pct || 0),
-      name: "Recall@10 (%)",
+      orientation: "h",
+      y: namesMap.map(x => x[1]),
+      x: namesMap.map(x => models[x[0]]?.recall_at_10_pct || 0),
       marker: { color: namesMap.map(x => x[2]) },
       text: namesMap.map(x => `${models[x[0]]?.recall_at_10_pct || 0}%`),
-      textposition: "auto"
+      textposition: "outside",
+      cliponaxis: false
     }], {
-      paper_bgcolor: "#121212",
-      plot_bgcolor: "#121212",
-      margin: { l: 42, r: 12, t: 10, b: 36 },
-      yaxis: { title: { text: "Recall@10 Usuarios Reales (%)", font: { color: "#aaa", size: 10.5 } }, tickfont: { color: "#888" }, gridcolor: "#222" },
-      xaxis: { tickfont: { color: "#ccc", size: 10 } }
+      bargap: 0.28,
+      paper_bgcolor: T.bg,
+      plot_bgcolor: T.bg,
+      margin: { l: 150, r: 46, t: 10, b: 28 },
+      xaxis: { showticklabels: false, showgrid: false, zeroline: false, range: [0, 7.2] },
+      yaxis: { tickfont: { color: "#e2e8f0", size: 10.5 }, showgrid: false }
     }, { responsive: true, displayModeBar: false });
   }
 }
@@ -559,16 +601,18 @@ function initLiveMLProjectSimulator() {
         </span>
       `).join(" ");
 
+      // Barras TreeSHAP accesibles para daltonismo: Azul Cobalto (+) vs Ámbar (-) con signos +/- explícitos
       const shapHtml = (pred.treeshap_local_drivers || []).slice(0, 5).map(s => {
         const pos = s.shap_logodds >= 0;
+        const barCol = pos ? "#38BDF8" : "#F59E0B";
         const pctW = Math.min(100, Math.round(Math.abs(s.shap_logodds) * 90));
         return `
-          <div style="display:grid; grid-template-columns:165px 1fr 56px; align-items:center; gap:8px; font-size:10.5px; margin-bottom:3px;">
-            <span style="color:#ccc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.factor}</span>
+          <div style="display:grid; grid-template-columns:170px 1fr 60px; align-items:center; gap:8px; font-size:10.5px; margin-bottom:4px;">
+            <span style="color:#cbd5e1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.factor}</span>
             <div style="background:#252525; height:6px; border-radius:3px; overflow:hidden;">
-              <div style="width:${pctW}%; height:100%; background:${pos ? '#46d369' : '#ff6b6b'};"></div>
+              <div style="width:${pctW}%; height:100%; background:${barCol};"></div>
             </div>
-            <strong style="text-align:right; color:${pos ? '#46d369' : '#ff6b6b'};">${pos ? '+' : ''}${s.shap_logodds}</strong>
+            <strong style="text-align:right; color:${barCol};">${pos ? '+' : ''}${s.shap_logodds}</strong>
           </div>
         `;
       }).join("");

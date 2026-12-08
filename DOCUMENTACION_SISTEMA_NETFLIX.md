@@ -3,6 +3,7 @@
 Este documento explica **de principio a fin y en palabras simples** cómo está armado todo el proyecto, qué hace cada archivo, cómo funcionan sus modelos de Machine Learning `v13.0` (**`5-Fold CV` + IDs canónicos `nconst` con Guionistas + corrección de supervivencia `IPSW` + `Empirical Bayes LCB` + `Isotonic TreeSHAP`**), su recomendador con **Proyección Colaborativa al `100%` del catálogo y `LightGBM LambdaMART`**, y su **interfaz minimalista centrada en los títulos**.
 
 > 📐 **¿Buscás el detalle matemático profundo, fórmulas, `5-Fold Stratified CV`, `Walk-Forward`, tablas comparativas `XGBoost` vs. `LightGBM` vs. `Random Forest` vs. `Regresión Logística`, anonimización `Country-Blind`, `TreeSHAP` y curvas `PR-AUC`?** Consultá **[`MODELOS_IA_Y_METRICAS_DETALLADAS.md`](MODELOS_IA_Y_METRICAS_DETALLADAS.md)**.
+> 📊 **¿Buscás el Análisis Exploratorio de Datos (EDA) exhaustivo (cascada poblacional, cuantiles `p1..p99`, leyes de potencia Pareto, taxonomía de faltantes `MCAR/MAR/MNAR`, colisiones de homónimos, deflactación CPI-2024 y catálogo de figuras *Storytelling with Data* a 300 DPI)?** Consultá **[`DOCUMENTACION_EDA_EXHAUSTIVO.md`](DOCUMENTACION_EDA_EXHAUSTIVO.md)**.
 
 ---
 
@@ -43,7 +44,8 @@ Netflix/
 │   ├── audit_budgets_and_bias.py               • Presupuestos en USD Constantes 2024 (CPI) + penetración empírica IMDb/ITU.
 │   ├── causal_and_genre_analytics.py           • Inferencia Causal Pre-Tratamiento (ATT +15.71 países) y robustez 2021-2024.
 │   ├── evaluate_recommender.py                 • Benchmark Zero-Leakage sobre 400 usuarios humanos reales de MovieLens.
-│   ├── business_service.py / generar_graficos.py• Servicio dinámico y gráficos PNG/HTML 100% unificados.
+│   ├── business_service.py / generar_graficos.py• Servicio dinámico y gráficos PNG/HTML bajo Storytelling with Data.
+│   ├── swd_style.py / swd_ml_figures.py        • Tema centralizado y renderizador 300 DPI de las Figuras 1–9 (SWD).
 │   └── session_store.py / tmdb_client.py       • Persistencia SQLite LRU e integración TMDB en español.
 │
 ├── tests/test_netflix_system.py                ✅ 11 PRUEBAS AUTOMÁTICAS DE CALIDAD (Datos, API, Recomendador y Pipeline ML v12)
